@@ -130,10 +130,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setProfile(
           (data as Profile) || {
             id: user.id,
-            name: user.email?.split('@')[0] || 'Admin HSSE',
+            name: user.email?.split('@')[0] || 'Petugas',
             email: user.email || '',
-            role: 'admin',
-            jabatan: 'Supervisor HSSE',
+            role: 'petugas',
+            jabatan: 'Petugas Pemeriksa',
             is_active: true,
           }
         );
@@ -283,21 +283,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <NavIcon name="chart" className={`w-[18px] h-[18px] shrink-0 ${isRekap ? 'text-navy-800' : 'text-slate-400'}`} />
                   {!collapsed && <span className="truncate">Rekapitulasi & Laporan</span>}
                 </Link>
-                <Link href="/klasterisasi" title="Klasterisasi Risiko" className={navItemClass(isKlaster)}>
-                  <NavIcon name="presentation" className={`w-[18px] h-[18px] shrink-0 ${isKlaster ? 'text-navy-800' : 'text-slate-400'}`} />
-                  {!collapsed && (
-                    <>
-                      <span className="truncate">Klasterisasi Risiko</span>
-                      <span
-                        className={`ml-auto text-[10px] px-2 py-0.5 rounded-md font-bold ${
-                          isKlaster ? 'bg-navy-100 text-navy-800' : 'bg-white/10 text-slate-300'
-                        }`}
-                      >
-                        AI
-                      </span>
-                    </>
-                  )}
-                </Link>
+                {profile?.role === 'admin' && (
+                  <Link href="/klasterisasi" title="Klasterisasi Risiko" className={navItemClass(isKlaster)}>
+                    <NavIcon name="presentation" className={`w-[18px] h-[18px] shrink-0 ${isKlaster ? 'text-navy-800' : 'text-slate-400'}`} />
+                    {!collapsed && (
+                      <>
+                        <span className="truncate">Klasterisasi Risiko</span>
+                        <span
+                          className={`ml-auto text-[10px] px-2 py-0.5 rounded-md font-bold ${
+                            isKlaster ? 'bg-navy-100 text-navy-800' : 'bg-white/10 text-slate-300'
+                          }`}
+                        >
+                          AI
+                        </span>
+                      </>
+                    )}
+                  </Link>
+                )}
               </nav>
             </div>
 
@@ -326,13 +328,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </>
                   )}
                 </Link>
-                <Link href="/audit-logs" title="Jejak Audit" className={navItemClass(isAudit)}>
-                  <NavIcon
-                    name="shield"
-                    className={`w-[18px] h-[18px] shrink-0 ${isAudit ? 'text-navy-800' : 'text-slate-200'}`}
-                  />
-                  {!collapsed && <span className="truncate">Jejak Audit</span>}
-                </Link>
+                {profile?.role === 'admin' && (
+                  <Link href="/audit-logs" title="Jejak Audit" className={navItemClass(isAudit)}>
+                    <NavIcon
+                      name="shield"
+                      className={`w-[18px] h-[18px] shrink-0 ${isAudit ? 'text-navy-800' : 'text-slate-200'}`}
+                    />
+                    {!collapsed && <span className="truncate">Jejak Audit</span>}
+                  </Link>
+                )}
               </nav>
             </div>
 
@@ -343,65 +347,77 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </p>
               )}
               <nav className="space-y-1">
-                <button
-                  type="button"
-                  title="Master Data"
-                  onClick={() => {
-                    if (collapsed) setCollapsed(false);
-                    setMasterOpen((v) => !v);
-                  }}
-                  className={`w-full flex items-center ${
-                    collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
-                  } py-2.5 rounded-xl text-[13px] transition-all cursor-pointer ${
-                    isMasterActive
-                      ? 'bg-white/10 text-white font-semibold'
-                      : 'text-slate-200/90 hover:bg-white/10 hover:text-white font-medium'
-                  }`}
-                >
-                  <span className="flex items-center gap-3 min-w-0">
+                {profile?.role === 'admin' ? (
+                  <>
+                    <button
+                      type="button"
+                      title="Master Data"
+                      onClick={() => {
+                        if (collapsed) setCollapsed(false);
+                        setMasterOpen((v) => !v);
+                      }}
+                      className={`w-full flex items-center ${
+                        collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
+                      } py-2.5 rounded-xl text-[13px] transition-all cursor-pointer ${
+                        isMasterActive
+                          ? 'bg-white/10 text-white font-semibold'
+                          : 'text-slate-200/90 hover:bg-white/10 hover:text-white font-medium'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <NavIcon
+                          name="folder"
+                          className={`w-[18px] h-[18px] shrink-0 ${isMasterActive ? 'text-white' : 'text-slate-400'}`}
+                        />
+                        {!collapsed && <span className="truncate">Master Data</span>}
+                      </span>
+                      {!collapsed && (
+                        <NavIcon
+                          name="chevron"
+                          className={`w-3.5 h-3.5 text-slate-300 transition-transform duration-200 ${
+                            masterOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      )}
+                    </button>
+
+                    {masterOpen && !collapsed && (
+                      <div className="pl-2.5 pt-1 space-y-1">
+                        <Link href="/master-ftw" className={subItemClass(isMasterFtw)}>
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                              isMasterFtw ? 'bg-emerald-500' : 'bg-slate-400'
+                            }`}
+                          />
+                          <span>Data FTW</span>
+                        </Link>
+                        <Link href="/karyawan" className={subItemClass(isKaryawan)}>
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                              isKaryawan ? 'bg-emerald-500' : 'bg-slate-400'
+                            }`}
+                          />
+                          <span>Data Karyawan</span>
+                        </Link>
+                        <Link href="/master-rentang" className={subItemClass(isRentang)}>
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                              isRentang ? 'bg-emerald-500' : 'bg-slate-400'
+                            }`}
+                          />
+                          <span>Rentang & Referensi</span>
+                        </Link>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <Link href="/master-ftw" title="Master Data FTW" className={navItemClass(isMasterFtw)}>
                     <NavIcon
                       name="folder"
-                      className={`w-[18px] h-[18px] shrink-0 ${isMasterActive ? 'text-white' : 'text-slate-400'}`}
+                      className={`w-[18px] h-[18px] shrink-0 ${isMasterFtw ? 'text-navy-800' : 'text-slate-400'}`}
                     />
-                    {!collapsed && <span className="truncate">Master Data</span>}
-                  </span>
-                  {!collapsed && (
-                    <NavIcon
-                      name="chevron"
-                      className={`w-3.5 h-3.5 text-slate-300 transition-transform duration-200 ${
-                        masterOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  )}
-                </button>
-
-                {masterOpen && !collapsed && (
-                  <div className="pl-2.5 pt-1 space-y-1">
-                    <Link href="/master-ftw" className={subItemClass(isMasterFtw)}>
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                          isMasterFtw ? 'bg-emerald-500' : 'bg-slate-400'
-                        }`}
-                      />
-                      <span>Data FTW</span>
-                    </Link>
-                    <Link href="/karyawan" className={subItemClass(isKaryawan)}>
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                          isKaryawan ? 'bg-emerald-500' : 'bg-slate-400'
-                        }`}
-                      />
-                      <span>Data Karyawan</span>
-                    </Link>
-                    <Link href="/master-rentang" className={subItemClass(isRentang)}>
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                          isRentang ? 'bg-emerald-500' : 'bg-slate-400'
-                        }`}
-                      />
-                      <span>Rentang & Referensi</span>
-                    </Link>
-                  </div>
+                    {!collapsed && <span className="truncate">Master Data FTW</span>}
+                  </Link>
                 )}
 
                 {profile?.role === 'admin' && (

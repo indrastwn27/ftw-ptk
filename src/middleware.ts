@@ -1,6 +1,20 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
+const PETUGAS_ALLOWED_PREFIXES = [
+  '/dashboard/karyawan',
+  '/rekapitulasi',
+  '/fit-to-work',
+  '/master-ftw',
+];
+
+function isAllowedForPetugas(pathname: string): boolean {
+  if (pathname === '/') return true;
+  return PETUGAS_ALLOWED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -23,36 +37,47 @@ export async function middleware(request: NextRequest) {
     }
   );
 
+  const redirectWithCookies = (targetPath: string) => {
+    const url = request.nextUrl.clone();
+    url.pathname = targetPath;
+    const res = NextResponse.redirect(url);
+    supabaseResponse.cookies.getAll().forEach((cookie) => {
+      res.cookies.set(cookie);
+    });
+    return res;
+  };
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
   const isLoginPage = pathname === '/login';
+  const isApiRoute = pathname.startsWith('/api/');
 
-  if (!user && !isLoginPage) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    return NextResponse.redirect(url);
+  if (!user && !isLoginPage && !isApiRoute) {
+    return redirectWithCookies('/login');
   }
 
   if (user && isLoginPage) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/';
-    return NextResponse.redirect(url);
+    return redirectWithCookies('/');
   }
 
-  if (user && pathname.startsWith('/pengguna')) {
+  if (user && !isLoginPage && !isApiRoute) {
     const { data: profile } = await supabase
       .from('profiles')
       .select('role, is_active')
       .eq('id', user.id)
-      .single();
+      .maybeSingle();
 
-    if (!profile || !profile.is_active || profile.role !== 'admin') {
-      const url = request.nextUrl.clone();
-      url.pathname = '/';
-      return NextResponse.redirect(url);
+    if (profile && profile.is_active === false) {
+      await supabase.auth.signOut();
+      return redirectWithCookies('/login');
+    }
+
+    const isAdmin = profile?.role === 'admin';
+    if (!isAdmin && !isAllowedForPetugas(pathname)) {
+      return redirectWithCookies('/');
     }
   }
 
