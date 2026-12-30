@@ -295,11 +295,21 @@ export default function MasterFtwPage() {
     setSigSaving(true);
     let finalBase64 = sigPreview;
     if (hasStrokeRef.current && canvasRef.current) finalBase64 = canvasRef.current.toDataURL('image/png');
-    const { error } = await supabase.from('profiles').update({ jabatan: sigJabatan, nipp_petugas: sigNipp, signature_base64: finalBase64 }).eq('id', profile.id);
+    const res = await fetch('/api/profile/signature', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jabatan: sigJabatan,
+        nipp_petugas: sigNipp,
+        signature_base64: finalBase64,
+      }),
+    });
+    const result = await res.json().catch(() => ({}));
     setSigSaving(false);
-    if (error) { alert(error.message); return; }
+    if (!res.ok) { alert(result.error || 'Gagal menyimpan tanda tangan'); return; }
     setProfile({ ...profile, jabatan: sigJabatan, nipp_petugas: sigNipp, signature_base64: finalBase64 });
     setSigPreview(finalBase64);
+    hasStrokeRef.current = false;
     setSigOpen(false);
   };
 
