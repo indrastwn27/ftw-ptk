@@ -159,10 +159,6 @@ export default function LoginPage() {
           >
             {loading ? 'Memverifikasi...' : 'Masuk ke Dashboard'}
           </button>
-
-          <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5 text-[11px] text-slate-600 text-center">
-            Password awal menggunakan <strong>NIP</strong>. Setelah masuk, ubah lewat menu <strong>Sandi</strong> di sidebar.
-          </div>
         </form>
       </div>
     </div>
