@@ -122,7 +122,7 @@ export default function LoginPage() {
               required
               value={nip}
               onChange={(e) => setNip(e.target.value)}
-              placeholder="Contoh: 103992"
+              placeholder="Masukan NIP"
               className="w-full rounded-xl border border-slate-300 bg-slate-50/60 focus:bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 placeholder:text-slate-400 transition"
             />
           </div>

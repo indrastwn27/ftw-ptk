@@ -373,7 +373,7 @@ export default function PenggunaPage() {
                     type="text"
                     value={form.nipp_petugas}
                     onChange={(e) => setForm({ ...form, nipp_petugas: e.target.value })}
-                    placeholder="Contoh: 102986"
+                    placeholder="Masukan NIP"
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono"
                   />
                 </div>
