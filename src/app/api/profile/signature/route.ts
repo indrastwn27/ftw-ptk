@@ -1,46 +1,60 @@
 import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
     if (!supabaseUrl || !anonKey || !serviceKey) {
       return NextResponse.json(
-        { error: 'Konfigurasi Supabase server belum lengkap.' },
+        { error: 'Konfigurasi Supabase server belum lengkap di Environment Variables.' },
         { status: 500 }
       );
     }
 
-    const cookieStore = await cookies();
-    const supabaseAuth = createServerClient(supabaseUrl, anonKey, {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            );
-          } catch {
-            // Diabaikan jika dipanggil dalam konteks read-only
-          }
-        },
-      },
+    const supabaseAdmin = createClient(supabaseUrl, serviceKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabaseAuth.auth.getUser();
+    let userId: string | null = null;
 
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Sesi login tidak valid.' }, { status: 401 });
+    // 1. Prioritaskan Bearer token (pola yang sama dengan /api/admin/users)
+    const authHeader = request.headers.get('authorization') || '';
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    if (token) {
+      const { data: { user } } = await supabaseAdmin.auth.getUser(token);
+      if (user) userId = user.id;
+    }
+
+    // 2. Fallback ke session cookie
+    if (!userId) {
+      const cookieStore = await cookies();
+      const supabaseAuth = createServerClient(supabaseUrl, anonKey, {
+        cookies: {
+          getAll() {
+            return cookieStore.getAll();
+          },
+          setAll(cookiesToSet) {
+            try {
+              cookiesToSet.forEach(({ name, value, options }) =>
+                cookieStore.set(name, value, options)
+              );
+            } catch {
+              // Diabaikan dalam konteks read-only
+            }
+          },
+        },
+      });
+      const { data: { user } } = await supabaseAuth.auth.getUser();
+      if (user) userId = user.id;
+    }
+
+    if (!userId) {
+      return NextResponse.json({ error: 'Sesi login tidak valid. Silakan login ulang.' }, { status: 401 });
     }
 
     const body = await request.json();
@@ -51,10 +65,6 @@ export async function POST(request: Request) {
         ? body.signature_base64
         : null;
 
-    const supabaseAdmin = createClient(supabaseUrl, serviceKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-
     const { error: updateError } = await supabaseAdmin
       .from('profiles')
       .update({
@@ -62,9 +72,18 @@ export async function POST(request: Request) {
         nipp_petugas,
         signature_base64,
       })
-      .eq('id', user.id);
+      .eq('id', userId);
 
     if (updateError) {
+      if (updateError.message.toLowerCase().includes('row-level security')) {
+        return NextResponse.json(
+          {
+            error:
+              'Terblokir RLS di server: pastikan SUPABASE_SERVICE_ROLE_KEY di Vercel berisi Secret Key (sb_secret_...), bukan Publishable/Anon Key.',
+          },
+          { status: 400 }
+        );
+      }
       return NextResponse.json({ error: updateError.message }, { status: 400 });
     }
 

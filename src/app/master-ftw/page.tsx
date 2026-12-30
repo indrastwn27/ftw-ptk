@@ -282,9 +282,38 @@ export default function MasterFtwPage() {
     if (c) c.getContext('2d')?.clearRect(0, 0, c.width, c.height);
     hasStrokeRef.current = false;
   };
-  const handleSigFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSigFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    clearCanvas();
+
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (isPdf) {
+      try {
+        setSigSaving(true);
+        const pdfjsLib = await import('pdfjs-dist');
+        pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
+        const page = await pdf.getPage(1);
+        const baseViewport = page.getViewport({ scale: 1 });
+        const scale = Math.min(2, 1000 / Math.max(baseViewport.width, 1));
+        const viewport = page.getViewport({ scale });
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = Math.ceil(viewport.width);
+        tempCanvas.height = Math.ceil(viewport.height);
+        const ctx = tempCanvas.getContext('2d');
+        if (!ctx) throw new Error('Kanvas browser tidak tersedia.');
+        await page.render({ canvasContext: ctx, viewport, canvas: tempCanvas } as Parameters<typeof page.render>[0]).promise;
+        setSigPreview(tempCanvas.toDataURL('image/png'));
+      } catch (err) {
+        alert(err instanceof Error ? `Gagal membaca PDF: ${err.message}` : 'Gagal membaca file PDF.');
+      } finally {
+        setSigSaving(false);
+      }
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = () => setSigPreview(String(reader.result || ''));
     reader.readAsDataURL(file);
@@ -295,9 +324,13 @@ export default function MasterFtwPage() {
     setSigSaving(true);
     let finalBase64 = sigPreview;
     if (hasStrokeRef.current && canvasRef.current) finalBase64 = canvasRef.current.toDataURL('image/png');
+    const { data: { session } } = await supabase.auth.getSession();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+
     const res = await fetch('/api/profile/signature', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         jabatan: sigJabatan,
         nipp_petugas: sigNipp,
@@ -593,8 +626,8 @@ export default function MasterFtwPage() {
                 <canvas ref={canvasRef} width={440} height={140} onMouseDown={onCanvasDown} onMouseMove={onCanvasMove} onMouseUp={onCanvasUp} onMouseLeave={onCanvasUp} className="w-full h-36 rounded-xl border-2 border-dashed border-slate-300 bg-white cursor-crosshair" />
               </div>
               <div>
-                <label className="block font-semibold mb-1">Atau Upload Gambar TTD (PNG / JPG)</label>
-                <input type="file" accept="image/png,image/jpeg" onChange={handleSigFile} className="block w-full border rounded-xl p-1.5" />
+                <label className="block font-semibold mb-1">Atau Upload File TTD (PDF / PNG / JPG)</label>
+                <input type="file" accept="application/pdf,image/png,image/jpeg" onChange={handleSigFile} className="block w-full border rounded-xl p-1.5" />
               </div>
               <div className="flex justify-end gap-2 pt-3 border-t">
                 <button type="button" onClick={() => setSigOpen(false)} className="px-4 py-2 rounded-xl bg-slate-100 font-semibold">Batal</button>
