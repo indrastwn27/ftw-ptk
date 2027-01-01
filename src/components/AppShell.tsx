@@ -168,14 +168,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const navItemClass = (active: boolean) =>
     `flex items-center ${collapsed ? 'justify-center px-2' : 'gap-3 px-3.5'} py-2.5 rounded-xl text-[13px] transition-all ${
       active
-        ? 'bg-white text-navy-900 font-bold shadow-sm'
+        ? 'bg-white text-[#07213A] font-bold shadow-sm'
         : 'text-slate-200/90 hover:bg-white/10 hover:text-white font-medium'
     }`;
 
   const subItemClass = (active: boolean) =>
     `flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs transition-all ${
       active
-        ? 'bg-white text-navy-900 font-bold shadow-sm'
+        ? 'bg-white text-[#07213A] font-bold shadow-sm'
         : 'text-slate-300 hover:bg-white/10 hover:text-white font-medium'
     }`;
 
@@ -233,7 +233,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside
         className={`fixed inset-y-0 left-0 z-50 ${
           collapsed ? 'w-20' : 'w-64'
-        } bg-navy-900 text-white flex flex-col justify-between transform transition-all duration-200 ease-in-out shadow-xl ${
+        } bg-[#07213A] text-white flex flex-col justify-between transform transition-all duration-200 ease-in-out shadow-xl ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
@@ -434,7 +434,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <div className="p-3.5 bg-navy-950 border-t border-white/10">
+        <div className="p-3.5 bg-[#041526] border-t border-white/10">
           <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3 px-1'} mb-3`}>
             <div className="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center font-bold text-xs text-white uppercase shrink-0">
               {(profile?.name || 'A').slice(0, 1)}
@@ -483,7 +483,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <NavIcon name="menu" className="w-5 h-5" />
             </button>
             <div>
-              <h1 className="font-bold text-base sm:text-lg text-navy-900 leading-tight">{pageMeta.title}</h1>
+              <h1 className="font-bold text-base sm:text-lg text-[#07213A] leading-tight">{pageMeta.title}</h1>
               <p className="text-xs text-slate-500 hidden sm:block">{pageMeta.sub}</p>
             </div>
           </div>
@@ -499,13 +499,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
         >
           <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full overflow-hidden">
-            <div className="bg-navy-900 text-white px-5 py-4 flex justify-between items-center">
+            <div className="bg-[#07213A] text-white px-5 py-4 flex justify-between items-center">
               <h3 className="font-bold text-sm">Ubah Kata Sandi Akun</h3>
               <button type="button" onClick={() => setPassModalOpen(false)} className="text-xl text-slate-300">×</button>
             </div>
             <form onSubmit={handleUpdatePassword} className="p-5 space-y-3 text-xs">
               {passMsg && (
-                <div className="rounded-lg bg-slate-100 px-3 py-2 font-semibold text-navy-900">{passMsg}</div>
+                <div className="rounded-lg bg-slate-100 px-3 py-2 font-semibold text-[#07213A]">{passMsg}</div>
               )}
               <div>
                 <label className="block font-bold text-slate-600 mb-1">Kata Sandi Baru</label>
@@ -533,7 +533,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button type="button" onClick={() => setPassModalOpen(false)} className="px-3.5 py-2 rounded-xl bg-slate-100 font-semibold">
                   Batal
                 </button>
-                <button type="submit" className="px-4 py-2 rounded-xl bg-navy-800 text-white font-semibold">
+                <button type="submit" className="px-4 py-2 rounded-xl bg-[#003B73] text-white font-semibold">
                   Simpan Sandi
                 </button>
               </div>

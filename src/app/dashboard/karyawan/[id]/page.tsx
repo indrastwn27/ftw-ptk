@@ -35,6 +35,7 @@ function fmtDm(ymd: string) {
 }
 
 const NON_HADIR_BADGE: Record<string, string> = {
+  'Tidak Cek': 'bg-slate-200 text-slate-700 border border-slate-300',
   Sakit: 'bg-rose-100 text-rose-800 border border-rose-200',
   Izin: 'bg-amber-100 text-amber-800 border border-amber-200',
   Cuti: 'bg-sky-100 text-sky-800 border border-sky-200',
@@ -198,7 +199,7 @@ export default function EmployeeDetailPage() {
           <p className="text-2xl font-extrabold text-navy-900 mt-1">{summary.total_cek}</p>
         </div>
         <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-emerald-500 shadow-xs">
-          <p className="text-xs text-slate-500 font-semibold">Hijau (Fit)</p>
+          <p className="text-xs text-slate-500 font-semibold">Fit</p>
           <p className="text-2xl font-extrabold text-emerald-700 mt-1">{summary.hijau}</p>
         </div>
         <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-amber-500 shadow-xs">
@@ -402,7 +403,7 @@ export default function EmployeeDetailPage() {
                       <td className="px-3 py-3 text-center">
                         {nonHadir ? (
                           <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${NON_HADIR_BADGE[keh] || 'bg-slate-200 text-slate-700'}`}>
-                            {keh}
+                            {keh === 'Tidak Cek' ? 'Tidak Diperiksa' : keh}
                           </span>
                         ) : (
                           <span
@@ -414,7 +415,7 @@ export default function EmployeeDetailPage() {
                                 : 'bg-rose-600 text-white'
                             }`}
                           >
-                            {log.status_final}
+                            {log.status_final === 'Hijau' ? 'Fit' : log.status_final === 'Kuning' ? 'Observasi' : log.status_final === 'Merah' ? 'Unfit' : log.status_final}
                           </span>
                         )}
                       </td>
