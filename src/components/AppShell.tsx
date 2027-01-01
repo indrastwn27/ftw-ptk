@@ -283,7 +283,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <NavIcon name="chart" className={`w-[18px] h-[18px] shrink-0 ${isRekap ? 'text-navy-800' : 'text-slate-400'}`} />
                   {!collapsed && <span className="truncate">Rekapitulasi & Laporan</span>}
                 </Link>
-                {profile?.role === 'admin' && (
+                {(profile?.role === 'admin' || profile?.role === 'super_admin') && (
                   <Link href="/klasterisasi" title="Klasterisasi Risiko" className={navItemClass(isKlaster)}>
                     <NavIcon name="presentation" className={`w-[18px] h-[18px] shrink-0 ${isKlaster ? 'text-navy-800' : 'text-slate-400'}`} />
                     {!collapsed && (
@@ -328,7 +328,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </>
                   )}
                 </Link>
-                {profile?.role === 'admin' && (
+                {(profile?.role === 'admin' || profile?.role === 'super_admin') && (
                   <Link href="/audit-logs" title="Jejak Audit" className={navItemClass(isAudit)}>
                     <NavIcon
                       name="shield"
@@ -347,7 +347,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </p>
               )}
               <nav className="space-y-1">
-                {profile?.role === 'admin' ? (
+                {(profile?.role === 'admin' || profile?.role === 'super_admin') ? (
                   <>
                     <button
                       type="button"
@@ -420,7 +420,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </Link>
                 )}
 
-                {profile?.role === 'admin' && (
+                {(profile?.role === 'admin' || profile?.role === 'super_admin') && (
                   <Link href="/pengguna" title="Manajemen Akun" className={navItemClass(isPengguna)}>
                     <NavIcon
                       name="users"
@@ -443,7 +443,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="overflow-hidden">
                 <div className="text-xs font-bold text-white truncate">{profile?.name || 'Admin HSSE'}</div>
                 <div className="text-[10px] font-semibold text-emerald-400 uppercase tracking-wide">
-                  {profile?.role || 'ADMIN'}
+                  {profile?.role === 'super_admin' ? 'SUPER ADMIN' : profile?.role === 'admin' ? 'ADMIN' : profile?.role === 'petugas' ? 'PETUGAS' : 'USER'}
                 </div>
               </div>
             )}

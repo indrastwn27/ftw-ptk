@@ -27,8 +27,8 @@ async function verifyAdmin(req: NextRequest) {
     .eq('id', user.id)
     .maybeSingle();
 
-  if (!prof || prof.role !== 'admin') return null;
-  return { admin, actorId: user.id };
+  if (!prof || (prof.role !== 'admin' && prof.role !== 'super_admin')) return null;
+  return { admin, actorId: user.id, actorRole: prof.role as 'admin' | 'super_admin' };
 }
 
 export async function POST(req: NextRequest) {
@@ -40,7 +40,10 @@ export async function POST(req: NextRequest) {
     const name = String(body.name || '').trim();
     const email = String(body.email || '').trim().toLowerCase();
     const jabatan = String(body.jabatan || '').trim();
-    const role = body.role === 'admin' ? 'admin' : 'petugas';
+    const role = body.role === 'super_admin' ? 'super_admin' : body.role === 'admin' ? 'admin' : 'petugas';
+    if (role === 'super_admin' && ctx.actorRole !== 'super_admin') {
+      return NextResponse.json({ error: 'Hanya Super Admin yang dapat membuat akun Super Admin.' }, { status: 403 });
+    }
     const nipp = String(body.nipp_petugas || '').replace(/\s+/g, '').trim();
     const password = String(body.password || '').trim();
 
@@ -92,12 +95,16 @@ export async function PATCH(req: NextRequest) {
     const name = String(body.name || '').trim();
     const email = String(body.email || '').trim().toLowerCase();
     const jabatan = String(body.jabatan || '').trim();
-    const role = body.role === 'admin' ? 'admin' : 'petugas';
+    const role = body.role === 'super_admin' ? 'super_admin' : body.role === 'admin' ? 'admin' : 'petugas';
     const nipp = String(body.nipp_petugas || '').replace(/\s+/g, '').trim();
     const password = String(body.password || '').trim();
 
     if (!id || !name || !email) {
       return NextResponse.json({ error: 'ID, Nama, dan Email wajib diisi.' }, { status: 400 });
+    }
+    const { data: targetProf } = await ctx.admin.from('profiles').select('role').eq('id', id).maybeSingle();
+    if ((targetProf?.role === 'super_admin' || role === 'super_admin') && ctx.actorRole !== 'super_admin') {
+      return NextResponse.json({ error: 'Hanya Super Admin yang dapat mengelola akun Super Admin.' }, { status: 403 });
     }
     if (password && password.length < 6) {
       return NextResponse.json({ error: 'Password baru minimal 6 karakter.' }, { status: 400 });
@@ -144,6 +151,10 @@ export async function DELETE(req: NextRequest) {
     if (!id) return NextResponse.json({ error: 'ID akun wajib diisi.' }, { status: 400 });
     if (id === ctx.actorId) {
       return NextResponse.json({ error: 'Anda tidak dapat menghapus akun yang sedang digunakan.' }, { status: 400 });
+    }
+    const { data: targetProf } = await ctx.admin.from('profiles').select('role').eq('id', String(id)).maybeSingle();
+    if (targetProf?.role === 'super_admin' && ctx.actorRole !== 'super_admin') {
+      return NextResponse.json({ error: 'Hanya Super Admin yang dapat menghapus akun Super Admin.' }, { status: 403 });
     }
 
     const { error: delAuthErr } = await ctx.admin.auth.admin.deleteUser(String(id));

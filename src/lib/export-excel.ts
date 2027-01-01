@@ -214,9 +214,9 @@ export async function exportRecapMultiSheetExcel(params: {
   addSectionLabel(ws1, 5, 'I. RINGKASAN KESIAPAN KERJA (KPI GLOBAL)', 15);
   const kpiBlocks = [
     { start: 1, end: 2, label: 'TOTAL PEMERIKSAAN', val: totalCek, bg: 'FFFFFFFF', fg: NAVY_DARK },
-    { start: 3, end: 4, label: 'STATUS FIT (HIJAU)', val: totalFit, bg: 'FFD1FAE5', fg: 'FF065F46' },
-    { start: 5, end: 6, label: 'STATUS OBSERVASI (KUNING)', val: totalObs, bg: 'FFFEF3C7', fg: 'FF92400E' },
-    { start: 7, end: 8, label: 'STATUS UNFIT (MERAH)', val: totalUnfit, bg: 'FFFEE2E2', fg: 'FF991B1B' },
+    { start: 3, end: 4, label: 'STATUS FIT', val: totalFit, bg: 'FFD1FAE5', fg: 'FF065F46' },
+    { start: 5, end: 6, label: 'STATUS OBSERVASI', val: totalObs, bg: 'FFFEF3C7', fg: 'FF92400E' },
+    { start: 7, end: 8, label: 'STATUS UNFIT', val: totalUnfit, bg: 'FFFEE2E2', fg: 'FF991B1B' },
     { start: 9, end: 10, label: 'RASIO FIT (%)', val: `${rasioFitGlobal}%`, bg: 'FFD1FAE5', fg: 'FF065F46' },
     { start: 11, end: 12, label: 'RASIO RISIKO (%)', val: `${rasioRisikoGlobal}%`, bg: 'FFFEE2E2', fg: 'FF991B1B' },
     {
@@ -289,10 +289,10 @@ export async function exportRecapMultiSheetExcel(params: {
     ],
     [
       2,
-      'Tindak Lanjut Status Unfit (Merah)',
+      'Tindak Lanjut Status Unfit',
       topUnfit
         ? `Penyebab utama Unfit adalah ${topUnfit.judul} (${topUnfit.personel.length} personel, ${topUnfit.personel.reduce((sum, p) => sum + p.jumlah_kali, 0)} kejadian).`
-        : 'Nihil — tidak ada personel berstatus Unfit (Merah) pada periode ini.',
+        : 'Nihil — tidak ada personel berstatus Unfit pada periode ini.',
       topUnfit
         ? topUnfit.rekomendasi
         : 'Pertahankan pengawasan ketat K3 dan kesiapan kerja personel di lapangan.',
@@ -365,14 +365,14 @@ export async function exportRecapMultiSheetExcel(params: {
   const hObs = ['NO', 'LEVEL', 'FAKTOR PENYEBAB', 'NAMA PERSONEL', 'GROUP', 'JUMLAH', 'NILAI TERAKHIR', 'TGL TERAKHIR', 'REKOMENDASI HSSE'];
   const wObs = [6, 18, 30, 26, 11, 10, 16, 14, 48];
   wObs.forEach((w, i) => { ws2.getColumn(i + 1).width = w; });
-  addOfficialKop(wb, ws2, logoId, 'RINCIAN KEJADIAN OBSERVASI (KUNING) & UNFIT (MERAH)', metaLine, hObs.length);
+  addOfficialKop(wb, ws2, logoId, 'RINCIAN KEJADIAN OBSERVASI & UNFIT', metaLine, hObs.length);
   styleHeaderRow(ws2, 5, hObs, wObs, NAVY);
 
   let idx2 = 0;
   unfitBreakdown.forEach((u) => {
     u.personel.forEach((p) => {
       idx2++;
-      const row = ws2.addRow([idx2, 'UNFIT (Merah)', u.judul, p.nama, p.grup, `${p.jumlah_kali}x`, p.nilai_terakhir, p.tanggal_terakhir, u.rekomendasi]);
+      const row = ws2.addRow([idx2, 'UNFIT', u.judul, p.nama, p.grup, `${p.jumlah_kali}x`, p.nilai_terakhir, p.tanggal_terakhir, u.rekomendasi]);
       styleDataRow(row, idx2, [1, 2, 5, 6, 7, 8], calcRowHeight(u.rekomendasi, 48, 24));
       paintBadge(row.getCell(2), 'FFFEE2E2', 'FF991B1B');
     });
@@ -380,7 +380,7 @@ export async function exportRecapMultiSheetExcel(params: {
   observasiBreakdown.forEach((o) => {
     o.personel.forEach((p) => {
       idx2++;
-      const row = ws2.addRow([idx2, 'OBSERVASI (Kuning)', o.judul, p.nama, p.grup, `${p.jumlah_kali}x`, p.nilai_terakhir, p.tanggal_terakhir, o.rekomendasi]);
+      const row = ws2.addRow([idx2, 'OBSERVASI', o.judul, p.nama, p.grup, `${p.jumlah_kali}x`, p.nilai_terakhir, p.tanggal_terakhir, o.rekomendasi]);
       styleDataRow(row, idx2, [1, 2, 5, 6, 7, 8], calcRowHeight(o.rekomendasi, 48, 24));
       paintBadge(row.getCell(2), 'FFFEF3C7', 'FF92400E');
     });
@@ -395,7 +395,7 @@ export async function exportRecapMultiSheetExcel(params: {
 
   // ================= SHEET 3: KLASTERISASI FTW =================
   const ws3 = wb.addWorksheet('Klasterisasi FTW');
-  const hKlas = ['NO', 'KLASTER KEPATUHAN', 'NAMA LENGKAP', 'NIPP / NRP', 'GROUP', 'TOTAL CEK', 'KEPATUHAN', 'RASIO FIT', 'REKOMENDASI HSSE'];
+  const hKlas = ['NO', 'KLASTER KEPATUHAN', 'NAMA LENGKAP', 'NIPP / NRP', 'GROUP', 'TOTAL PEMERIKSAAN', 'KEPATUHAN', 'RASIO FIT', 'REKOMENDASI HSSE'];
   const wKlas = [6, 24, 28, 18, 11, 11, 12, 12, 50];
   wKlas.forEach((w, i) => { ws3.getColumn(i + 1).width = w; });
   addOfficialKop(wb, ws3, logoId, 'KLASTERISASI KEPATUHAN PEMERIKSAAN FIT TO WORK', metaLine, hKlas.length);
@@ -453,8 +453,8 @@ export async function exportUnfitBreakdownExcel(params: {
     }
   };
 
-  fillSheet('Rincian Unfit', 'RINCIAN PENYEBAB STATUS UNFIT (MERAH)', 'UNFIT (Merah)', 'FFFEE2E2', 'FF991B1B', unfitBreakdown);
-  fillSheet('Rincian Observasi', 'RINCIAN PENYEBAB STATUS OBSERVASI (KUNING)', 'OBSERVASI (Kuning)', 'FFFEF3C7', 'FF92400E', observasiBreakdown);
+  fillSheet('Rincian Unfit', 'RINCIAN PENYEBAB STATUS UNFIT', 'UNFIT', 'FFFEE2E2', 'FF991B1B', unfitBreakdown);
+  fillSheet('Rincian Observasi', 'RINCIAN PENYEBAB STATUS OBSERVASI (KUNING)', 'OBSERVASI', 'FFFEF3C7', 'FF92400E', observasiBreakdown);
 
   await downloadWorkbook(wb, `Rincian_Unfit_Observasi_${startDate}_sd_${endDate}.xlsx`);
 }
@@ -572,4 +572,236 @@ export async function exportEmployeeExcel(employee: Employee, logs: FitToWorkLog
 
   const safeName = employee.nama_lengkap.replace(/[^A-Za-z0-9_-]/g, '_');
   await downloadWorkbook(wb, `Report_HSSE_FTW_${safeName}.xlsx`);
+}
+
+
+export interface OperationalRiskExcelRow {
+  nip: string;
+  nama: string;
+  jabatan: string;
+  grup: string;
+  usia: number;
+  total_cek: number;
+  mean_map: number;
+  mean_nadi: number;
+  mean_suhu: number;
+  rasio_tidak_fit: number;
+  proporsi_shift_malam: number;
+  tingkat_risiko: string;
+  catatan_singkat: string;
+  rekomendasi: string;
+}
+
+export interface OperationalExcludedExcelRow {
+  nip: string;
+  nama: string;
+  jabatan: string;
+  grup: string;
+  total_cek: number;
+}
+
+export async function exportOperationalRiskExcel(params: {
+  periodeLabel: string;
+  grupLabel: string;
+  selectedOnly: boolean;
+  minCek: number;
+  rows: OperationalRiskExcelRow[];
+  excludedRows: OperationalExcludedExcelRow[];
+  filename: string;
+}) {
+  const { periodeLabel, grupLabel, selectedOnly, minCek, rows, excludedRows, filename } = params;
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'E-FIT TPK Pontianak';
+  wb.created = new Date();
+
+  const logoId = await fetchPelindoLogo(wb);
+
+  const ws = wb.addWorksheet('Laporan Risiko', {
+    views: [{ state: 'frozen', ySplit: 6 }],
+  });
+
+  if (logoId !== null) {
+    ws.addImage(logoId, {
+      tl: { col: 0, row: 0 },
+      ext: { width: 120, height: 42 },
+    });
+  }
+
+  ws.mergeCells('C1:P1');
+  const titleCell = ws.getCell('C1');
+  titleCell.value = selectedOnly
+    ? `LAPORAN PROFIL RISIKO KESEHATAN PEKERJA TERPILIH (${rows.length} ORANG)`
+    : 'LAPORAN PEMETAAN RISIKO KESEHATAN PEKERJA (FIT TO WORK)';
+  titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: NAVY_DARK } };
+  titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
+  ws.getRow(1).height = 24;
+
+  ws.mergeCells('C2:P2');
+  const subCell = ws.getCell('C2');
+  subCell.value = `PT Pelindo Terminal Petikemas — TPK Pontianak | Periode: ${periodeLabel} | Group: ${grupLabel}`;
+  subCell.font = { name: 'Calibri', size: 10, color: { argb: 'FF475569' } };
+  subCell.alignment = { vertical: 'middle', horizontal: 'left' };
+  ws.getRow(2).height = 18;
+
+  const tinggiCount = rows.filter((r) => r.tingkat_risiko.includes('Tinggi')).length;
+  const sedangCount = rows.filter((r) => r.tingkat_risiko.includes('Sedang')).length;
+  const rendahCount = rows.length - tinggiCount - sedangCount;
+
+  ws.mergeCells('A4:P4');
+  const sumCell = ws.getCell('A4');
+  sumCell.value = `Ringkasan: Total ${rows.length} pekerja • Risiko Tinggi: ${tinggiCount} • Risiko Sedang: ${sedangCount} • Risiko Rendah: ${rendahCount}${!selectedOnly ? ` • ${minCek === 1 ? 'Belum Ada Pemeriksaan' : 'Belum Cukup Data'}: ${excludedRows.length}` : ''}`;
+  sumCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: NAVY } };
+  sumCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: SLATE_BG } };
+  sumCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  sumCell.border = THIN_BORDER;
+  ws.getRow(4).height = 22;
+
+  const headers = [
+    'No',
+    'NIPP',
+    'Nama Pekerja',
+    'Jabatan',
+    'Group',
+    'Usia (Th)',
+    'Total Pemeriksaan',
+    'Status Data',
+    'Rata-rata Tekanan Darah (mmHg)',
+    'Rata-rata Nadi (bpm)',
+    'Rata-rata Suhu (°C)',
+    'Tidak Fit (%)',
+    'Shift Malam (%)',
+    'Tingkat Risiko',
+    'Catatan Singkat',
+    'Rekomendasi HSSE',
+  ];
+
+  const headerRow = ws.getRow(6);
+  headerRow.height = 28;
+  headers.forEach((h, i) => {
+    const cell = headerRow.getCell(i + 1);
+    cell.value = h;
+    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: NAVY } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = THIN_BORDER;
+  });
+
+  rows.forEach((r, idx) => {
+    const row = ws.getRow(7 + idx);
+    const values = [
+      idx + 1,
+      r.nip,
+      r.nama,
+      r.jabatan,
+      r.grup,
+      r.usia,
+      r.total_cek,
+      r.total_cek === 1 ? 'Baru 1x pemeriksaan' : 'Memadai',
+      Number(r.mean_map.toFixed(1)),
+      r.mean_nadi > 0 ? Number(r.mean_nadi.toFixed(1)) : '-',
+      r.mean_suhu > 0 ? Number(r.mean_suhu.toFixed(1)) : '-',
+      `${Number(r.rasio_tidak_fit.toFixed(1))}%`,
+      `${Number(r.proporsi_shift_malam.toFixed(1))}%`,
+      r.tingkat_risiko,
+      r.catatan_singkat,
+      r.rekomendasi,
+    ];
+
+    values.forEach((v, i) => {
+      const cell = row.getCell(i + 1);
+      cell.value = v;
+      cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF1E293B' } };
+      cell.border = THIN_BORDER;
+      if (idx % 2 === 1) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: SLATE_BG } };
+      }
+      const isLeft = i === 2 || i === 3 || i === 14 || i === 15;
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal: isLeft ? 'left' : 'center',
+        wrapText: i === 3 || i === 14 || i === 15,
+      };
+    });
+
+    const riskCell = row.getCell(14);
+    if (r.tingkat_risiko.includes('Tinggi')) {
+      riskCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFE4E6' } };
+      riskCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF9F1239' } };
+    } else if (r.tingkat_risiko.includes('Sedang')) {
+      riskCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+      riskCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF92400E' } };
+    } else {
+      riskCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
+      riskCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF065F46' } };
+    }
+
+    if (r.total_cek === 1) {
+      const statusCell = row.getCell(8);
+      statusCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+      statusCell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF92400E' } };
+    }
+
+    row.height = 28;
+  });
+
+  const colWidths = [6, 16, 26, 30, 12, 10, 10, 14, 18, 14, 14, 13, 14, 16, 34, 48];
+  colWidths.forEach((w, i) => {
+    ws.getColumn(i + 1).width = w;
+  });
+
+  if (!selectedOnly) {
+    const sheet2Name = minCek === 1 ? 'Belum Ada Pemeriksaan' : 'Belum Cukup Data';
+    const ws2 = wb.addWorksheet(sheet2Name, {
+      views: [{ state: 'frozen', ySplit: 4 }],
+    });
+
+    ws2.mergeCells('A1:F1');
+    const t2 = ws2.getCell('A1');
+    t2.value = `DAFTAR PEKERJA ${sheet2Name.toUpperCase()} — PERIODE ${periodeLabel.toUpperCase()}`;
+    t2.font = { name: 'Calibri', size: 12, bold: true, color: { argb: NAVY_DARK } };
+    ws2.getRow(1).height = 22;
+
+    ws2.mergeCells('A2:F2');
+    const s2 = ws2.getCell('A2');
+    s2.value = `Group: ${grupLabel} | Total: ${excludedRows.length} pekerja`;
+    s2.font = { name: 'Calibri', size: 10, color: { argb: 'FF475569' } };
+    ws2.getRow(2).height = 18;
+
+    const h2 = ['No', 'NIPP', 'Nama Pekerja', 'Jabatan', 'Group', 'Total Pemeriksaan'];
+    const hr2 = ws2.getRow(4);
+    hr2.height = 24;
+    h2.forEach((h, i) => {
+      const c = hr2.getCell(i + 1);
+      c.value = h;
+      c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: TEAL } };
+      c.alignment = { vertical: 'middle', horizontal: 'center' };
+      c.border = THIN_BORDER;
+    });
+
+    excludedRows.forEach((ex, idx) => {
+      const row = ws2.getRow(5 + idx);
+      row.height = 21;
+      [idx + 1, ex.nip, ex.nama, ex.jabatan, ex.grup, ex.total_cek].forEach((v, i) => {
+        const c = row.getCell(i + 1);
+        c.value = v;
+        c.font = { name: 'Calibri', size: 10, color: { argb: 'FF1E293B' } };
+        c.border = THIN_BORDER;
+        if (idx % 2 === 1) {
+          c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: SLATE_BG } };
+        }
+        c.alignment = {
+          vertical: 'middle',
+          horizontal: i === 2 || i === 3 ? 'left' : 'center',
+          wrapText: i === 3,
+        };
+      });
+    });
+
+    [6, 16, 28, 36, 14, 14].forEach((w, i) => {
+      ws2.getColumn(i + 1).width = w;
+    });
+  }
+
+  await downloadWorkbook(wb, filename);
 }

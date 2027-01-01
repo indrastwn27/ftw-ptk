@@ -2,7 +2,7 @@ export interface Profile {
   id: string;
   name: string;
   email: string;
-  role: 'admin' | 'petugas';
+  role: 'super_admin' | 'admin' | 'petugas';
   jabatan: string | null;
   nipp_petugas: string | null;
   signature_path: string | null;

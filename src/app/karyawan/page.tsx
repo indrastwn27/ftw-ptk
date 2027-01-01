@@ -345,7 +345,7 @@ export default function KaryawanPage() {
                     </td>
                     <td className="px-4 py-3 text-center">
                       <div className="flex items-center justify-center gap-1.5">
-                        <Link href={`/dashboard/karyawan/${emp.id}`} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">Detail</Link>
+                        <Link href={`/dashboard/karyawan/${emp.id}?from=karyawan`} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">Detail</Link>
                         <button type="button" onClick={() => openModal(emp)} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 text-amber-800">Edit</button>
                         <button type="button" onClick={() => handleDelete(emp)} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-100 text-rose-700">Hapus</button>
                       </div>

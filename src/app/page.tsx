@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { RefreshIcon, DownloadIcon } from '@/components/UiIcons';
-import { exportRecapMultiSheetExcel, exportUnfitBreakdownExcel } from '@/lib/export-excel';
+import { exportUnfitBreakdownExcel } from '@/lib/export-excel';
+import { exportRecapLaravelExcel } from '@/lib/laravel-excel';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Chart as ChartJS,
@@ -70,6 +71,7 @@ export default function DashboardPage() {
   const [grup, setGrup] = useState('ALL');
   const [shift, setShift] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'Hijau' | 'Kuning' | 'Merah'>('ALL');
+  const [filtersReady, setFiltersReady] = useState(false);
 
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [logs, setLogs] = useState<FitToWorkLog[]>([]);
@@ -82,7 +84,7 @@ export default function DashboardPage() {
   const dailyChartRef = useRef<any>(null);
   const ageChartRef = useRef<any>(null);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (isCancelled?: () => boolean) => {
     setLoading(true);
     try {
       const [empRes, setRes] = await Promise.all([
@@ -90,6 +92,7 @@ export default function DashboardPage() {
         supabase.from('ftw_settings').select('*').limit(1).maybeSingle(),
       ]);
 
+      if (isCancelled?.()) return;
       const empList = (empRes.data || []) as Employee[];
       setEmployees(empList);
       if (setRes.data) setSetting(setRes.data as FtwSetting);
@@ -108,12 +111,18 @@ export default function DashboardPage() {
           .gte('tanggal', startDate)
           .lte('tanggal', endDate)
           .order('tanggal', { ascending: true })
+          .order('id', { ascending: true })
           .range(from, from + step - 1);
 
         if (shift !== 'ALL') q = q.eq('shift', shift);
 
         const { data, error } = await q;
-        if (error || !data || data.length === 0) break;
+        if (isCancelled?.()) return;
+        if (error) {
+          console.error('Error fetch fit_to_work_logs (dashboard):', error);
+          break;
+        }
+        if (!data || data.length === 0) break;
         for (const row of data) {
           const emp = empMap.get(row.employee_id);
           allLogs.push({ ...(row as FitToWorkLog), employee: emp });
@@ -122,15 +131,78 @@ export default function DashboardPage() {
         from += step;
       }
 
+      if (isCancelled?.()) return;
       setLogs(allLogs);
     } finally {
-      setLoading(false);
+      if (!isCancelled?.()) setLoading(false);
     }
   }, [supabase, startDate, endDate, shift]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    const isYmd = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const qStart = params.get('start');
+      const qEnd = params.get('end');
+      const qGrup = params.get('grup');
+      const qShift = params.get('shift');
+      const qStatus = params.get('status');
+
+      if (qStart || qEnd || qGrup || qShift || qStatus) {
+        if (isYmd(qStart)) setStartDate(qStart);
+        if (isYmd(qEnd)) setEndDate(qEnd);
+        if (qGrup) setGrup(qGrup);
+        if (qShift) setShift(qShift);
+        if (qStatus === 'ALL' || qStatus === 'Hijau' || qStatus === 'Kuning' || qStatus === 'Merah') {
+          setStatusFilter(qStatus);
+        }
+      } else {
+        const saved = sessionStorage.getItem('ftw_dashboard_filters_v1');
+        if (saved) {
+          const p = JSON.parse(saved);
+          if (isYmd(p.startDate)) setStartDate(p.startDate);
+          if (isYmd(p.endDate)) setEndDate(p.endDate);
+          if (typeof p.grup === 'string' && p.grup) setGrup(p.grup);
+          if (typeof p.shift === 'string' && p.shift) setShift(p.shift);
+          if (p.statusFilter === 'ALL' || p.statusFilter === 'Hijau' || p.statusFilter === 'Kuning' || p.statusFilter === 'Merah') {
+            setStatusFilter(p.statusFilter);
+          }
+        }
+      }
+    } catch {
+      // Abaikan jika URL/storage tidak dapat dibaca
+    } finally {
+      setFiltersReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!filtersReady) return;
+    try {
+      sessionStorage.setItem(
+        'ftw_dashboard_filters_v1',
+        JSON.stringify({ startDate, endDate, grup, shift, statusFilter })
+      );
+      const params = new URLSearchParams();
+      params.set('start', startDate);
+      params.set('end', endDate);
+      if (grup !== 'ALL') params.set('grup', grup);
+      if (shift !== 'ALL') params.set('shift', shift);
+      if (statusFilter !== 'ALL') params.set('status', statusFilter);
+      window.history.replaceState(null, '', window.location.pathname + '?' + params.toString());
+    } catch {
+      // Abaikan jika browser membatasi history/storage
+    }
+  }, [filtersReady, startDate, endDate, grup, shift, statusFilter]);
+
+  useEffect(() => {
+    if (!filtersReady) return;
+    let cancelled = false;
+    loadData(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [filtersReady, loadData]);
 
   const periodeRingkas = `${fmtDmy(startDate)} – ${fmtDmy(endDate)}`;
 
@@ -330,7 +402,7 @@ export default function DashboardPage() {
             </Link>
             <button
               type="button"
-              onClick={() => exportRecapMultiSheetExcel({ startDate, endDate, employees: filteredEmployees, hadirLogs, setting })}
+              onClick={() => exportRecapLaravelExcel({ startDate, endDate, employees: filteredEmployees, hadirLogs, setting })}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer"
             >
               <DownloadIcon className="w-3.5 h-3.5 shrink-0" />
@@ -466,7 +538,7 @@ export default function DashboardPage() {
           <div>
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-600" />
-              <h3 className="font-bold text-rose-950 text-sm">Rincian Penyebab Status Unfit (Merah) & Daftar Personel</h3>
+              <h3 className="font-bold text-rose-950 text-sm">Rincian Penyebab Status Unfit & Daftar Personel</h3>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
               Faktor klinis kritis: Sistolik ≥ {setting.sistolik_unfit_min} mmHg, SpO₂ ≤ {setting.spo2_unfit_max}%, Demam ≥ {setting.suhu_unfit_high_min}°C, atau Nadi Darurat.
@@ -716,7 +788,7 @@ export default function DashboardPage() {
               leaderboard.map((emp, idx) => (
                 <Link
                   key={emp.id}
-                  href={`/dashboard/karyawan/${emp.id}`}
+                  href={`/dashboard/karyawan/${emp.id}?from=analitik`}
                   className="flex items-center justify-between px-5 py-3 hover:bg-slate-50 transition"
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -777,7 +849,7 @@ export default function DashboardPage() {
                   col.list.map((emp) => (
                     <Link
                       key={emp.id}
-                      href={`/dashboard/karyawan/${emp.id}`}
+                      href={`/dashboard/karyawan/${emp.id}?from=analitik`}
                       className="px-3 py-2 flex items-center justify-between text-xs hover:bg-slate-50"
                     >
                       <div className="min-w-0 pr-2">
@@ -806,7 +878,7 @@ export default function DashboardPage() {
         <div className="flex flex-wrap items-start justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
           <div>
             <h3 className="font-bold text-navy-900 text-sm">Segmentasi Status Fit to Work Berdasarkan Kelompok Umur</h3>
-            <p className="text-xs text-slate-500">Pemetaan rasio kesiapan kerja (Hijau + Kuning) dan rasio risiko Unfit (Merah) per rentang usia</p>
+            <p className="text-xs text-slate-500">Pemetaan rasio kesiapan kerja (Fit + Observasi) dan rasio risiko Unfit per rentang usia</p>
           </div>
           <button
             type="button"
@@ -824,9 +896,9 @@ export default function DashboardPage() {
               data={{
                 labels: ageSegmentation.map((d) => d.label),
                 datasets: [
-                  { label: 'Fit (Hijau)', data: ageSegmentation.map((d) => d.hijau), backgroundColor: '#10B981', borderRadius: 4 },
-                  { label: 'Observasi (Kuning)', data: ageSegmentation.map((d) => d.kuning), backgroundColor: '#F59E0B', borderRadius: 4 },
-                  { label: 'Unfit (Merah)', data: ageSegmentation.map((d) => d.merah), backgroundColor: '#E11D48', borderRadius: 4 },
+                  { label: 'Fit', data: ageSegmentation.map((d) => d.hijau), backgroundColor: '#10B981', borderRadius: 4 },
+                  { label: 'Observasi', data: ageSegmentation.map((d) => d.kuning), backgroundColor: '#F59E0B', borderRadius: 4 },
+                  { label: 'Unfit', data: ageSegmentation.map((d) => d.merah), backgroundColor: '#E11D48', borderRadius: 4 },
                 ],
               }}
               options={{
@@ -844,7 +916,7 @@ export default function DashboardPage() {
               <thead className="bg-slate-50 text-slate-600 font-bold uppercase text-[11px] border-b border-slate-200">
                 <tr>
                   <th className="px-3 py-2.5">Kelompok Umur</th>
-                  <th className="px-3 py-2.5 text-center">Total Cek</th>
+                  <th className="px-3 py-2.5 text-center">Total Pemeriksaan</th>
                   <th className="px-3 py-2.5 text-center text-emerald-700">Fit</th>
                   <th className="px-3 py-2.5 text-center text-amber-700">Observasi</th>
                   <th className="px-3 py-2.5 text-center text-rose-700">Unfit</th>
@@ -966,7 +1038,7 @@ export default function DashboardPage() {
                       <td className="px-4 py-3 text-center">
                         {log.employee && (
                           <Link
-                            href={`/dashboard/karyawan/${log.employee.id}`}
+                            href={`/dashboard/karyawan/${log.employee.id}?from=analitik`}
                             className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700"
                           >
                             Tren
@@ -1055,7 +1127,7 @@ export default function DashboardPage() {
             <div className="px-5 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-2">
               {historyModal.employee_id ? (
                 <Link
-                  href={`/dashboard/karyawan/${historyModal.employee_id}`}
+                  href={`/dashboard/karyawan/${historyModal.employee_id}?from=analitik`}
                   className="px-3.5 py-2 rounded-xl text-xs font-bold bg-navy-800 hover:bg-navy-900 text-white transition"
                 >
                   Lihat Grafik & Riwayat Lengkap Karyawan →

@@ -13,8 +13,8 @@ import {
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import { createClient } from '@/lib/supabase/client';
-import { exportEmployeeExcel } from '@/lib/export-excel';
-import { printEmployeeReportPdf } from '@/lib/print-pdf';
+import { exportEmployeeLaravelExcel } from '@/lib/laravel-excel';
+import { openLoadingPrintWindow, printEmployeeReportPdf } from '@/lib/print-pdf';
 import {
   DEFAULT_FTW_SETTING,
   Employee,
@@ -43,6 +43,38 @@ const NON_HADIR_BADGE: Record<string, string> = {
 
 export default function EmployeeDetailPage() {
   const params = useParams();
+  const [backInfo, setBackInfo] = useState<{ href: string; label: string }>({
+    href: '/',
+    label: 'Kembali ke Ringkasan Analitik',
+  });
+
+  useEffect(() => {
+    const map: Record<string, { href: string; label: string }> = {
+      analitik: { href: '/', label: 'Kembali ke Ringkasan Analitik' },
+      dashboard: { href: '/', label: 'Kembali ke Ringkasan Analitik' },
+      rekapitulasi: { href: '/rekapitulasi', label: 'Kembali ke Rekapitulasi' },
+      klasterisasi: { href: '/klasterisasi', label: 'Kembali ke Klasterisasi Risiko' },
+      karyawan: { href: '/karyawan', label: 'Kembali ke Data Karyawan' },
+    };
+    try {
+      const from = new URLSearchParams(window.location.search).get('from');
+      if (from && map[from]) {
+        setBackInfo(map[from]);
+        return;
+      }
+      if (document.referrer) {
+        const ref = new URL(document.referrer);
+        if (ref.origin === window.location.origin) {
+          if (ref.pathname.startsWith('/rekapitulasi')) setBackInfo(map.rekapitulasi);
+          else if (ref.pathname.startsWith('/klasterisasi')) setBackInfo(map.klasterisasi);
+          else if (ref.pathname.startsWith('/karyawan')) setBackInfo(map.karyawan);
+          else if (ref.pathname === '/') setBackInfo(map.analitik);
+        }
+      }
+    } catch {
+      // Gunakan fallback default ke Ringkasan Analitik
+    }
+  }, []);
   const empId = Number(params?.id);
   const supabase = useMemo(() => createClient(), []);
 
@@ -125,8 +157,8 @@ export default function EmployeeDetailPage() {
     <div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
         <div>
-          <Link href="/rekapitulasi" className="text-xs text-navy-800 hover:underline font-semibold">
-            ← Kembali ke Rekapitulasi
+          <Link href={backInfo.href} className="text-xs text-navy-800 hover:underline font-semibold">
+            ← {backInfo.label}
           </Link>
           <h2 className="text-lg font-bold text-navy-900 mt-1">{employee.nama_lengkap}</h2>
           <p className="text-xs text-slate-500">
@@ -138,30 +170,31 @@ export default function EmployeeDetailPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => exportEmployeeExcel(employee, historyDesc)}
+            onClick={() => exportEmployeeLaravelExcel(employee, historyDesc)}
             className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer"
           >
             Unduh Report HSSE (Excel)
           </button>
           <button
             type="button"
-            onClick={() => printEmployeeReportPdf({ employee, logs: historyDesc })}
+            onClick={async () => {
+              const win = openLoadingPrintWindow();
+              if (!win) return;
+              const { data: profs } = await supabase.from('profiles').select('id, name');
+              const petugasMap: Record<string, string> = {};
+              (profs || []).forEach((p: { id: string; name?: string | null }) => { if (p.id && p.name) petugasMap[p.id] = p.name; });
+              printEmployeeReportPdf({ employee, logs: historyDesc, petugasMap, targetWindow: win });
+            }}
             className="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition cursor-pointer"
           >
             Cetak / PDF
           </button>
-          <Link
-            href="/"
-            className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition"
-          >
-            Ke Ringkasan Analitik
-          </Link>
         </div>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
         <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-[#003B73] shadow-xs">
-          <p className="text-xs text-slate-500 font-semibold">Total Cek</p>
+          <p className="text-xs text-slate-500 font-semibold">Total Pemeriksaan</p>
           <p className="text-2xl font-extrabold text-navy-900 mt-1">{summary.total_cek}</p>
         </div>
         <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-emerald-500 shadow-xs">
@@ -169,11 +202,11 @@ export default function EmployeeDetailPage() {
           <p className="text-2xl font-extrabold text-emerald-700 mt-1">{summary.hijau}</p>
         </div>
         <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-amber-500 shadow-xs">
-          <p className="text-xs text-slate-500 font-semibold">Kuning</p>
+          <p className="text-xs text-slate-500 font-semibold">Observasi</p>
           <p className="text-2xl font-extrabold text-amber-700 mt-1">{summary.kuning}</p>
         </div>
         <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-rose-600 shadow-xs">
-          <p className="text-xs text-slate-500 font-semibold">Merah</p>
+          <p className="text-xs text-slate-500 font-semibold">Unfit</p>
           <p className="text-2xl font-extrabold text-rose-700 mt-1">{summary.merah}</p>
         </div>
         <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-teal-600 shadow-xs">

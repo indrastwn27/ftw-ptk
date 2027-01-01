@@ -12,7 +12,7 @@ import {
   Legend,
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
-import { exportRecapMultiSheetExcel } from '@/lib/export-excel';
+import { exportRecapLaravelExcel } from '@/lib/laravel-excel';
 import { printRecapPdf } from '@/lib/print-pdf';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -45,19 +45,21 @@ export default function RekapitulasiPage() {
   const [topLimit, setTopLimit] = useState<number>(10);
   const [clusterFilter, setClusterFilter] = useState('ALL');
   const [search, setSearch] = useState('');
+  const [filtersReady, setFiltersReady] = useState(false);
 
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [logs, setLogs] = useState<FitToWorkLog[]>([]);
   const [setting, setSetting] = useState<FtwSetting>(DEFAULT_FTW_SETTING);
   const [loading, setLoading] = useState(true);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (isCancelled?: () => boolean) => {
     setLoading(true);
     try {
       const [empRes, setRes] = await Promise.all([
         supabase.from('employees').select('*').order('nama_lengkap'),
         supabase.from('ftw_settings').select('*').limit(1).maybeSingle(),
       ]);
+      if (isCancelled?.()) return;
       const empList = (empRes.data || []) as Employee[];
       setEmployees(empList);
       if (setRes.data) setSetting(setRes.data as FtwSetting);
@@ -75,25 +77,98 @@ export default function RekapitulasiPage() {
           .gte('tanggal', startDate)
           .lte('tanggal', endDate)
           .order('tanggal', { ascending: true })
+          .order('id', { ascending: true })
           .range(from, from + step - 1);
         if (shift !== 'ALL') q = q.eq('shift', shift);
         const { data, error } = await q;
-        if (error || !data || data.length === 0) break;
+        if (isCancelled?.()) return;
+        if (error) {
+          console.error('Error fetch fit_to_work_logs (rekapitulasi):', error);
+          break;
+        }
+        if (!data || data.length === 0) break;
         for (const r of data) {
           allLogs.push({ ...(r as FitToWorkLog), employee: empMap.get(r.employee_id) });
         }
         if (data.length < step) break;
         from += step;
       }
+      if (isCancelled?.()) return;
       setLogs(allLogs);
     } finally {
-      setLoading(false);
+      if (!isCancelled?.()) setLoading(false);
     }
   }, [supabase, startDate, endDate, shift]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    const isYmd = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const qStart = params.get('start');
+      const qEnd = params.get('end');
+      const qGrup = params.get('grup');
+      const qShift = params.get('shift');
+      const qTop = params.get('top');
+      const qCluster = params.get('cluster');
+      const qSearch = params.get('q');
+
+      if (qStart || qEnd || qGrup || qShift || qTop || qCluster || qSearch) {
+        if (isYmd(qStart)) setStartDate(qStart);
+        if (isYmd(qEnd)) setEndDate(qEnd);
+        if (qGrup) setGrup(qGrup);
+        if (qShift) setShift(qShift);
+        if (qTop && Number(qTop) > 0) setTopLimit(Number(qTop));
+        if (qCluster) setClusterFilter(qCluster);
+        if (qSearch !== null) setSearch(qSearch);
+      } else {
+        const saved = sessionStorage.getItem('ftw_rekap_filters_v1');
+        if (saved) {
+          const p = JSON.parse(saved);
+          if (isYmd(p.startDate)) setStartDate(p.startDate);
+          if (isYmd(p.endDate)) setEndDate(p.endDate);
+          if (typeof p.grup === 'string' && p.grup) setGrup(p.grup);
+          if (typeof p.shift === 'string' && p.shift) setShift(p.shift);
+          if (typeof p.topLimit === 'number' && p.topLimit > 0) setTopLimit(p.topLimit);
+          if (typeof p.clusterFilter === 'string' && p.clusterFilter) setClusterFilter(p.clusterFilter);
+          if (typeof p.search === 'string') setSearch(p.search);
+        }
+      }
+    } catch {
+      // Abaikan jika URL/storage tidak dapat dibaca
+    } finally {
+      setFiltersReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!filtersReady) return;
+    try {
+      sessionStorage.setItem(
+        'ftw_rekap_filters_v1',
+        JSON.stringify({ startDate, endDate, grup, shift, topLimit, clusterFilter, search })
+      );
+      const params = new URLSearchParams();
+      params.set('start', startDate);
+      params.set('end', endDate);
+      if (grup !== 'ALL') params.set('grup', grup);
+      if (shift !== 'ALL') params.set('shift', shift);
+      if (topLimit !== 10) params.set('top', String(topLimit));
+      if (clusterFilter !== 'ALL') params.set('cluster', clusterFilter);
+      if (search.trim()) params.set('q', search);
+      window.history.replaceState(null, '', window.location.pathname + '?' + params.toString());
+    } catch {
+      // Abaikan jika browser membatasi history/storage
+    }
+  }, [filtersReady, startDate, endDate, grup, shift, topLimit, clusterFilter, search]);
+
+  useEffect(() => {
+    if (!filtersReady) return;
+    let cancelled = false;
+    loadData(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [filtersReady, loadData]);
 
   const filteredEmployees = useMemo(
     () => (grup === 'ALL' ? employees : employees.filter((e) => e.group_regu === grup)),
@@ -171,9 +246,11 @@ export default function RekapitulasiPage() {
   }, [ftwClusters.employees, clusterFilter, search]);
 
   const handleExportExcel = () => {
-    exportRecapMultiSheetExcel({
+    exportRecapLaravelExcel({
       startDate,
       endDate,
+      grup,
+      shift,
       employees: filteredEmployees,
       hadirLogs,
       setting,
@@ -210,7 +287,7 @@ export default function RekapitulasiPage() {
             </button>
             <button
               type="button"
-              onClick={() => printRecapPdf({ startDate, endDate, grup, shift, employees: filteredEmployees, hadirLogs })}
+              onClick={() => printRecapPdf({ startDate, endDate, grup, shift, employees: filteredEmployees, hadirLogs, setting })}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition cursor-pointer"
             >
               <span>Cetak / PDF</span>
@@ -395,9 +472,9 @@ export default function RekapitulasiPage() {
                 <th className="px-4 py-3.5">NIP & Nama</th>
                 <th className="px-3 py-3.5 text-center">Group</th>
                 <th className="px-3 py-3.5 text-center">Cek</th>
-                <th className="px-3 py-3.5 text-center text-emerald-700">Hijau</th>
-                <th className="px-3 py-3.5 text-center text-amber-700">Kuning</th>
-                <th className="px-3 py-3.5 text-center text-rose-700">Merah</th>
+                <th className="px-3 py-3.5 text-center text-emerald-700">Fit</th>
+                <th className="px-3 py-3.5 text-center text-amber-700">Observasi</th>
+                <th className="px-3 py-3.5 text-center text-rose-700">Unfit</th>
                 <th className="px-3 py-3.5 text-center">Kepatuhan</th>
                 <th className="px-3 py-3.5 text-center">Rasio Fit</th>
                 <th className="px-3 py-3.5 text-center">Kategori FTW</th>
@@ -431,7 +508,7 @@ export default function RekapitulasiPage() {
                   </td>
                   <td className="px-4 py-3 text-[11px] text-slate-700 max-w-xs">{emp.rekomendasi_tindak}</td>
                   <td className="px-4 py-3 text-center">
-                    <Link href={`/dashboard/karyawan/${emp.id}`} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">
+                    <Link href={`/dashboard/karyawan/${emp.id}?from=rekapitulasi`} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">
                       Tren
                     </Link>
                   </td>

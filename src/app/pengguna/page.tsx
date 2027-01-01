@@ -10,7 +10,7 @@ interface FormState {
   nipp_petugas: string;
   email: string;
   jabatan: string;
-  role: 'admin' | 'petugas';
+  role: 'super_admin' | 'admin' | 'petugas';
   password: string;
   confirmPassword: string;
 }
@@ -30,7 +30,7 @@ export default function PenggunaPage() {
   const [users, setUsers] = useState<Profile[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [roleFilter, setRoleFilter] = useState<'all' | 'admin' | 'petugas'>('all');
+  const [roleFilter, setRoleFilter] = useState<'all' | 'super_admin' | 'admin' | 'petugas'>('all');
   const [search, setSearch] = useState('');
 
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
@@ -83,7 +83,7 @@ export default function PenggunaPage() {
       nipp_petugas: u.nipp_petugas || '',
       email: u.email || '',
       jabatan: u.jabatan || '',
-      role: u.role === 'admin' ? 'admin' : 'petugas',
+      role: u.role === 'super_admin' ? 'super_admin' : u.role === 'admin' ? 'admin' : 'petugas',
       password: '',
       confirmPassword: '',
     });
@@ -183,8 +183,8 @@ export default function PenggunaPage() {
     loadUsers();
   };
 
-  const totalAdmin = users.filter((u) => u.role === 'admin').length;
-  const totalPetugas = users.filter((u) => u.role !== 'admin').length;
+  const totalAdmin = users.filter((u) => u.role === 'admin' || u.role === 'super_admin').length;
+  const totalPetugas = users.filter((u) => u.role === 'petugas').length;
 
   return (
     <div>
@@ -222,10 +222,11 @@ export default function PenggunaPage() {
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value as 'all' | 'admin' | 'petugas')}
+              onChange={(e) => setRoleFilter(e.target.value as 'all' | 'super_admin' | 'admin' | 'petugas')}
               className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
             >
               <option value="all">Semua Role</option>
+              <option value="super_admin">Super Admin</option>
               <option value="admin">Admin HSSE</option>
               <option value="petugas">Petugas Pemeriksa</option>
             </select>
@@ -284,8 +285,8 @@ export default function PenggunaPage() {
                     <td className="px-4 py-3.5 font-mono text-slate-600">{u.email}</td>
                     <td className="px-4 py-3.5 text-slate-600 max-w-xs">{u.jabatan || '-'}</td>
                     <td className="px-3 py-3.5 text-center">
-                      <span className={`inline-block px-3 py-1 rounded-full text-[11px] font-bold ${u.role === 'admin' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800'}`}>
-                        {u.role === 'admin' ? 'Admin HSSE' : 'Petugas Pemeriksa'}
+                      <span className={`inline-block px-3 py-1 rounded-full text-[11px] font-bold ${u.role === 'super_admin' ? 'bg-indigo-100 text-indigo-800' : u.role === 'admin' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800'}`}>
+                        {u.role === 'super_admin' ? 'Super Admin' : u.role === 'admin' ? 'Admin HSSE' : 'Petugas Pemeriksa'}
                       </span>
                     </td>
                     <td className="px-4 py-3.5 text-center">
@@ -393,10 +394,11 @@ export default function PenggunaPage() {
                   <label className="block font-bold text-slate-700 mb-1">Hak Akses (Role) *</label>
                   <select
                     value={form.role}
-                    onChange={(e) => setForm({ ...form, role: e.target.value as 'admin' | 'petugas' })}
+                    onChange={(e) => setForm({ ...form, role: e.target.value as 'super_admin' | 'admin' | 'petugas' })}
                     className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
                   >
-                    <option value="admin">Admin HSSE</option>
+                    <option value="super_admin">Super Admin</option>
+              <option value="admin">Admin HSSE</option>
                     <option value="petugas">Petugas Pemeriksa</option>
                   </select>
                 </div>

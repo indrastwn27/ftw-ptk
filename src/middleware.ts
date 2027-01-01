@@ -77,7 +77,7 @@ export async function middleware(request: NextRequest) {
       return redirectWithCookies('/login');
     }
 
-    const isAdmin = profile?.role === 'admin';
+    const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin';
     if (!isAdmin && !isAllowedForPetugas(pathname)) {
       return redirectWithCookies('/');
     }

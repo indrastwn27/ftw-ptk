@@ -41,7 +41,8 @@ export function runKMeansAnalysis(
   logs: FitToWorkLog[],
   periode = 'ALL',
   kInput = 3,
-  minCekInput = 3
+  minCekInput = 3,
+  dateRange?: { startDate?: string; endDate?: string }
 ) {
   const k = Math.max(2, Math.min(4, kInput));
   const minCek = Math.max(1, minCekInput);
@@ -49,7 +50,10 @@ export function runKMeansAnalysis(
   const logsByEmp = new Map<number, FitToWorkLog[]>();
   for (const l of logs) {
     if ((l.status_kehadiran || 'Hadir') !== 'Hadir' || !(l.sistolik > 0) || !(l.diastolik > 0)) continue;
-    if (periode !== 'ALL' && !l.tanggal.startsWith(periode)) continue;
+    const tgl = (l.tanggal || '').slice(0, 10);
+    if (dateRange?.startDate && tgl < dateRange.startDate) continue;
+    if (dateRange?.endDate && tgl > dateRange.endDate) continue;
+    if (!dateRange?.startDate && !dateRange?.endDate && periode !== 'ALL' && !tgl.startsWith(periode)) continue;
     const list = logsByEmp.get(l.employee_id) || [];
     list.push(l);
     logsByEmp.set(l.employee_id, list);
@@ -121,7 +125,7 @@ export function runKMeansAnalysis(
   if (rawDataset.length < k) {
     return {
       success: false as const,
-      message: `Data tidak mencukupi. Ditemukan ${rawDataset.length} karyawan (minimal ${minCek}x cek), butuh minimal ${k} karyawan.`,
+      message: `Data tidak mencukupi. Ditemukan ${rawDataset.length} karyawan (minimal ${minCek}x pemeriksaan), butuh minimal ${k} karyawan.`,
       meta: { periode, k, min_cek: minCek, total_raw: sortedEmps.length, total_samples: rawDataset.length, total_excluded: excluded.length, fallback_usia: fallbackUsia, excluded },
     };
   }

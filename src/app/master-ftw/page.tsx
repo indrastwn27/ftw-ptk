@@ -578,7 +578,7 @@ export default function MasterFtwPage() {
             <form onSubmit={submitEdit} className="p-5 space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="block font-semibold mb-1">Shift</label><select value={editForm.shift} onChange={(e) => setEditForm({ ...editForm, shift: e.target.value })} className="w-full rounded-xl border px-3 py-2">{['I', 'II', 'III'].map((s) => <option key={s} value={s}>Shift {s}</option>)}</select></div>
-                <div><label className="block font-semibold mb-1">Kehadiran</label><select value={editForm.status_kehadiran} onChange={(e) => setEditForm({ ...editForm, status_kehadiran: e.target.value })} className="w-full rounded-xl border px-3 py-2">{['Hadir', 'Tidak Cek', 'Sakit', 'Izin', 'Cuti', 'Dinas'].map((o) => <option key={o} value={o}>{o}</option>)}</select></div>
+                <div><label className="block font-semibold mb-1">Kehadiran</label><select value={editForm.status_kehadiran} onChange={(e) => setEditForm({ ...editForm, status_kehadiran: e.target.value })} className="w-full rounded-xl border px-3 py-2">{['Hadir', 'Tidak Cek', 'Sakit', 'Izin', 'Cuti', 'Dinas'].map((o) => <option key={o} value={o}>{o === 'Tidak Cek' ? 'Tidak Diperiksa' : o}</option>)}</select></div>
               </div>
               {editForm.status_kehadiran === 'Hadir' && (
                 <div className="grid grid-cols-3 gap-3">

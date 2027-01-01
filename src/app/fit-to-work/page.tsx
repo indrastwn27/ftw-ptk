@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshIcon, DownloadIcon, UploadIcon } from '@/components/UiIcons';
-import * as XLSX from 'xlsx';
+import { exportDailyFtwLaravelExcel } from '@/lib/laravel-excel';
 import { createClient } from '@/lib/supabase/client';
 import {
   DEFAULT_FTW_SETTING,
@@ -414,26 +414,7 @@ export default function FitToWorkPage() {
   };
 
   const handleExportDailyExcel = () => {
-    const rows = employees.map((emp, idx) => {
-      const l = logsByEmp[emp.id];
-      return {
-        No: idx + 1,
-        NIP: emp.nipp_nrp || '-',
-        Nama: emp.nama_lengkap,
-        Jabatan: emp.jabatan,
-        Group: emp.group_regu,
-        Kehadiran: l?.status_kehadiran || 'Belum Cek',
-        Suhu: l?.suhu_badan || '-',
-        SpO2: l?.saturasi || '-',
-        Tensi: l?.sistolik ? `${l.sistolik}/${l.diastolik}` : '-',
-        Nadi: l?.nadi || '-',
-        Berat: l?.berat_badan || '-',
-        Status_Final: l?.status_final || '-',
-      };
-    });
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), `Shift_${shift}`);
-    XLSX.writeFile(wb, `Log_Harian_FTW_${tanggal}_Group_${grup}_Shift_${shift}.xlsx`);
+    exportDailyFtwLaravelExcel({ tanggal, grup, shift, employees, logsByEmp });
   };
 
   const handleImportFiles = async (files: FileList | null) => {
@@ -598,8 +579,8 @@ export default function FitToWorkPage() {
         {[
           { key: 'all', label: `Total Personel Group ${grup}`, val: summary.total, border: 'border-l-[#003B73]', sub: 'Klik tampilkan semua personel →', subCls: 'text-slate-400' },
           { key: 'sudah_cek', label: 'Sudah Tercatat', val: summary.sudah_cek, border: 'border-l-sky-500', sub: 'Lihat daftar sudah tercatat →', subCls: 'text-sky-600' },
-          { key: 'belum_cek', label: 'Belum Diperiksa', val: summary.belum_cek, border: 'border-l-slate-400', sub: 'Lihat daftar yang belum cek →', subCls: 'text-slate-500' },
-          { key: 'tidak_cek', label: 'Status Tidak Cek', val: summary.tidak_cek, border: 'border-l-slate-600', sub: 'Lihat personel tidak cek →', subCls: 'text-slate-600' },
+          { key: 'belum_cek', label: 'Belum Diperiksa', val: summary.belum_cek, border: 'border-l-slate-400', sub: 'Lihat daftar yang belum diperiksa →', subCls: 'text-slate-500' },
+          { key: 'tidak_cek', label: 'Status Tidak Diperiksa', val: summary.tidak_cek, border: 'border-l-slate-600', sub: 'Lihat personel tidak diperiksa →', subCls: 'text-slate-600' },
           { key: 'tidak_hadir', label: 'Tidak Hadir (S/I/C/D)', val: summary.tidak_hadir, border: 'border-l-indigo-500', sub: 'Sakit, Izin, Cuti, atau Dinas →', subCls: 'text-indigo-600' },
           { key: 'Hijau', label: 'Status Hijau (Fit to Work)', val: summary.hijau, border: 'border-l-emerald-500', sub: 'Lihat personel siap kerja →', subCls: 'text-emerald-600' },
           { key: 'Kuning', label: 'Status Observasi', val: summary.kuning, border: 'border-l-amber-500', sub: 'Lihat personel perlu observasi →', subCls: 'text-amber-600' },
@@ -708,9 +689,9 @@ export default function FitToWorkPage() {
                     <td className="px-2 py-3 text-center"><input type="number" step="0.1" disabled={disabledVital} value={d.berat} onChange={(e) => updateDraft(emp.id, { berat: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && handleSaveRow(emp)} placeholder="65" className="w-16 text-center rounded-lg border px-1.5 py-1.5 text-xs bg-white disabled:bg-slate-100" /></td>
                     <td className="px-3 py-3 text-center">
                       {!log ? (
-                        <span className="px-3 py-1 rounded-full text-[11px] bg-slate-100 text-slate-500">Belum Cek</span>
+                        <span className="px-3 py-1 rounded-full text-[11px] bg-slate-100 text-slate-500">Belum Diperiksa</span>
                       ) : (log.status_kehadiran || 'Hadir') !== 'Hadir' ? (
-                        <span className={`px-3 py-1 rounded-full text-[11px] font-bold ${log.status_kehadiran === "Tidak Cek" ? "bg-slate-200 text-slate-700" : "bg-indigo-100 text-indigo-800"}`}>{log.status_kehadiran}</span>
+                        <span className={`px-3 py-1 rounded-full text-[11px] font-bold ${log.status_kehadiran === "Tidak Cek" ? "bg-slate-200 text-slate-700" : "bg-indigo-100 text-indigo-800"}`}>{log.status_kehadiran === "Tidak Cek" ? "Tidak Diperiksa" : log.status_kehadiran}</span>
                       ) : (
                         <div className="space-y-1">
                           <button type="button" onClick={() => openDetailForLog(emp, log)} className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer ${log.status_final === 'Hijau' ? 'bg-emerald-100 text-emerald-800' : log.status_final === 'Kuning' ? 'bg-amber-100 text-amber-800' : 'bg-rose-600 text-white'}`}>
@@ -775,7 +756,7 @@ export default function FitToWorkPage() {
                 <p className="font-bold text-slate-800">2. Tandai Baris Kosong ({bulkSplit.empty.length})</p>
                 <div className="flex gap-2">
                   <select value={bulkNonHadirStatus} onChange={(e) => setBulkNonHadirStatus(e.target.value)} className="flex-1 rounded-xl border bg-white px-3 py-2 font-semibold">
-                    {['Tidak Cek', 'Sakit', 'Izin', 'Cuti', 'Dinas'].map((s) => <option key={s} value={s}>{s}</option>)}
+                    {['Tidak Cek', 'Sakit', 'Izin', 'Cuti', 'Dinas'].map((s) => <option key={s} value={s}>{s === 'Tidak Cek' ? 'Tidak Diperiksa' : s}</option>)}
                   </select>
                   <button type="button" disabled={bulkSaving || bulkSplit.empty.length === 0} onClick={runBulkMarkNonHadir} className="px-4 py-2 rounded-xl font-bold bg-navy-800 disabled:bg-slate-300 text-white">
                     Tandai & Simpan

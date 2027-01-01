@@ -71,7 +71,7 @@ export function evaluateFitToWork(
     recommendations.push({
       judul: `Demam Sedang ke Berat (≥ ${tUnfitHigh}°C)`,
       rekomendasi_karyawan: 'Istirahat total, perbanyak cairan, dan segera periksa ke dokter.',
-      rekomendasi_petugas: 'Status Unfit (Merah), rujuk ke klinik/dokter.',
+      rekomendasi_petugas: 'Status Unfit, rujuk ke klinik/dokter.',
     });
   } else if (suhu > tNormMax) {
     promoteStatus('Kuning');
