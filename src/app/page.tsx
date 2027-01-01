@@ -461,7 +461,7 @@ export default function DashboardPage() {
           <div>
             <button
               type="button"
-              onClick={loadData}
+              onClick={() => { void loadData(); }}
               className="inline-flex items-center justify-center gap-1.5 bg-navy-800 hover:bg-navy-900 text-white font-semibold py-2 px-3.5 rounded-xl text-xs shadow-xs transition cursor-pointer"
             >
               <span>{loading ? 'Memuat...' : 'Refresh'}</span>

@@ -321,7 +321,7 @@ export default function RekapitulasiPage() {
             </select>
           </div>
           <div>
-            <button type="button" onClick={loadData} className="bg-navy-800 hover:bg-navy-900 text-white font-semibold py-2 px-4 rounded-xl text-xs inline-flex items-center justify-center gap-1.5">
+            <button type="button" onClick={() => { void loadData(); }} className="bg-navy-800 hover:bg-navy-900 text-white font-semibold py-2 px-4 rounded-xl text-xs inline-flex items-center justify-center gap-1.5">
               <RefreshIcon className="w-3.5 h-3.5 shrink-0" /><span>{loading ? 'Memuat...' : 'Refresh'}</span>
             </button>
           </div>
