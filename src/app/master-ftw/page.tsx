@@ -654,7 +654,7 @@ export default function MasterFtwPage() {
                         <td className="px-2 py-3 text-center font-semibold">{isHadir && l.suhu_badan > 0 ? l.suhu_badan : '-'}</td>
                         <td className="px-2 py-3 text-center font-semibold">{isHadir && l.saturasi > 0 ? l.saturasi : '-'}</td>
                         <td className="px-2 py-3 text-center font-semibold">{isHadir && l.sistolik > 0 ? `${l.sistolik}/${l.diastolik}` : '-'}</td>
-                        <td className="px-2 py-3 text-center text-slate-600">{isHadir && l.map_score > 0 ? l.map_score : '-'}</td>
+                        <td className="px-2 py-3 text-center text-slate-600">{isHadir && (l.map_score ?? 0) > 0 ? l.map_score : '-'}</td>
                         <td className="px-2 py-3 text-center font-semibold">{isHadir && l.nadi > 0 ? l.nadi : '-'}</td>
                         <td className="px-2 py-3 text-center font-semibold">{isHadir && l.berat_badan ? l.berat_badan : '-'}</td>
                         <td className="px-3 py-3 text-center">
