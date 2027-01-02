@@ -324,7 +324,7 @@ export default function MasterRentangPage() {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Referensi Saturasi Oksigen (SpO₂)</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Referensi Saturasi Oksigen</label>
             <textarea
               rows={3}
               value={form.ref_spo2 || ''}

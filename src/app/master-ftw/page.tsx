@@ -16,6 +16,17 @@ const BULAN_NAMES = [
 ];
 const HARI_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
+const NON_HADIR_BADGE: Record<string, string> = {
+  'Tidak Cek': 'bg-slate-200 text-slate-700',
+  Sakit: 'bg-rose-100 text-rose-800',
+  Izin: 'bg-amber-100 text-amber-800',
+  Cuti: 'bg-sky-100 text-sky-800',
+  Dinas: 'bg-indigo-100 text-indigo-800',
+};
+
+const fmtKehadiran = (v?: string | null) =>
+  !v || v === 'Hadir' ? 'Hadir' : v === 'Tidak Cek' ? 'Tidak Diperiksa' : v;
+
 export default function MasterFtwPage() {
   const supabase = useMemo(() => createClient(), []);
   const currentYear = new Date().getFullYear();
@@ -25,6 +36,7 @@ export default function MasterFtwPage() {
   const [selectedBulan, setSelectedBulan] = useState<number | null>(null);
   const [selectedHari, setSelectedHari] = useState<number | null>(null);
   const [shiftFilter, setShiftFilter] = useState<string>('all');
+  const [searchLog, setSearchLog] = useState('');
 
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [logs, setLogs] = useState<FitToWorkLog[]>([]);
@@ -169,8 +181,30 @@ export default function MasterFtwPage() {
       .sort((a, b) => (a.employee?.nama_lengkap || '').localeCompare(b.employee?.nama_lengkap || ''));
   }, [groupLogs, selectedYmd, shiftFilter]);
 
+  const visibleDetailLogs = useMemo(() => {
+    const kw = searchLog.trim().toLowerCase();
+    if (!kw) return detailLogs;
+    return detailLogs.filter((l) =>
+      `${l.employee?.nama_lengkap || ''} ${l.employee?.nipp_nrp || ''} ${l.employee?.jabatan || ''}`
+        .toLowerCase()
+        .includes(kw)
+    );
+  }, [detailLogs, searchLog]);
+
+  const detailSummary = useMemo(() => {
+    const total = detailLogs.length;
+    const fit = detailLogs.filter((l) => (l.status_kehadiran || 'Hadir') === 'Hadir' && l.status_final === 'Hijau').length;
+    const observasi = detailLogs.filter((l) => (l.status_kehadiran || 'Hadir') === 'Hadir' && l.status_final === 'Kuning').length;
+    const unfit = detailLogs.filter((l) => (l.status_kehadiran || 'Hadir') === 'Hadir' && l.status_final === 'Merah').length;
+    const tidak_cek = detailLogs.filter((l) => l.status_kehadiran === 'Tidak Cek').length;
+    const tidak_hadir = detailLogs.filter(
+      (l) => l.status_kehadiran && !['Hadir', 'Tidak Cek'].includes(l.status_kehadiran)
+    ).length;
+    return { total, fit, observasi, unfit, tidak_cek, tidak_hadir };
+  }, [detailLogs]);
+
   const handleDeleteDay = async (ymd: string) => {
-    if (!selectedGrup || !confirm(`Hapus semua log Group ${selectedGrup} pada tanggal ${ymd}?`)) return;
+    if (!selectedGrup || !confirm(`Hapus semua data pemeriksaan Group ${selectedGrup} pada tanggal ${ymd}? Tindakan ini tidak bisa dibatalkan.`)) return;
     const ids = groupLogs.filter((l) => l.tanggal.slice(0, 10) === ymd).map((l) => l.id);
     if (ids.length) {
       await recordAuditLog(supabase, {
@@ -362,53 +396,56 @@ export default function MasterFtwPage() {
       <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 mb-1">
-            <button type="button" onClick={() => { setSelectedGrup(null); setSelectedBulan(null); setSelectedHari(null); }} className="hover:text-navy-900 font-semibold">Master Data FTW</button>
-            {selectedGrup && (<><span>/</span><button type="button" onClick={() => { setSelectedBulan(null); setSelectedHari(null); }} className="hover:text-navy-900 font-semibold">Group {selectedGrup}</button></>)}
-            {selectedBulan && (<><span>/</span><button type="button" onClick={() => setSelectedHari(null)} className="hover:text-navy-900 font-semibold">{BULAN_NAMES[selectedBulan]} {tahun}</button></>)}
-            {selectedHari && (<><span>/</span><span className="font-bold text-navy-900">Tanggal {selectedHari}</span></>)}
+            <button type="button" onClick={() => { setSelectedGrup(null); setSelectedBulan(null); setSelectedHari(null); setSearchLog(''); }} className="hover:text-navy-900 font-semibold cursor-pointer">Master Data FTW</button>
+            {selectedGrup && (<><span>/</span><button type="button" onClick={() => { setSelectedBulan(null); setSelectedHari(null); setSearchLog(''); }} className="hover:text-navy-900 font-semibold cursor-pointer">Group {selectedGrup}</button></>)}
+            {selectedBulan && (<><span>/</span><button type="button" onClick={() => { setSelectedHari(null); setSearchLog(''); }} className="hover:text-navy-900 font-semibold cursor-pointer">{BULAN_NAMES[selectedBulan]} {tahun}</button></>)}
+            {selectedHari && (<><span>/</span><span className="font-bold text-navy-900">{String(selectedHari).padStart(2, '0')} {BULAN_NAMES[selectedBulan!]} {tahun}</span></>)}
           </div>
           <h2 className="text-base font-bold text-navy-900">
-            {!selectedGrup ? 'Langkah 1 dari 4 — Pilih Group Regu' : !selectedBulan ? `Pilih Bulan (Januari – Desember ${tahun})` : !selectedHari ? `Pilih Tanggal Pemeriksaan (1 – ${dayCards.length} ${BULAN_NAMES[selectedBulan]})` : `Log Harian — Group ${selectedGrup} (${selectedYmd})`}
+            {!selectedGrup ? 'Langkah 1 dari 4 — Pilih Group Regu' : !selectedBulan ? `Pilih Bulan (Januari – Desember ${tahun})` : !selectedHari ? `Pilih Tanggal Pemeriksaan (1 – ${dayCards.length} ${BULAN_NAMES[selectedBulan]})` : `Log Pemeriksaan — Group ${selectedGrup} (${selectedYmd})`}
           </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {selectedGrup && !selectedBulan && (
-            <button type="button" onClick={() => setSelectedGrup(null)} className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+            <button type="button" onClick={() => setSelectedGrup(null)} className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
               ← Ganti Group
             </button>
           )}
           {selectedBulan && !selectedHari && (
-            <button type="button" onClick={() => setSelectedBulan(null)} className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+            <button type="button" onClick={() => setSelectedBulan(null)} className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
               ← Kembali ke Bulan
             </button>
           )}
           {selectedHari && (
             <>
-              <button type="button" onClick={() => setSelectedHari(null)} className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+              <button type="button" onClick={() => { setSelectedHari(null); setSearchLog(''); }} className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
                 ← Kembali ke Tanggal
               </button>
-              <button type="button" onClick={() => { hasStrokeRef.current = false; setSigOpen(true); }} className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white cursor-pointer">
+              <Link href="/fit-to-work" className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 transition">
+                + Tambah / Input Harian
+              </Link>
+              <button type="button" onClick={() => { hasStrokeRef.current = false; setSigOpen(true); }} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white shadow-xs transition cursor-pointer">
                 ✍ Atur Tanda Tangan
               </button>
-              <button type="button" onClick={handlePrintPdf} className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer inline-flex items-center justify-center gap-1.5">
+              <button type="button" onClick={handlePrintPdf} className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition cursor-pointer">
                 <DownloadIcon className="w-3.5 h-3.5 shrink-0" /><span>Unduh PDF</span>
               </button>
             </>
           )}
-          <select value={tahun} onChange={(e) => { setTahun(Number(e.target.value)); setSelectedHari(null); }} className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-navy-900">
+          <select value={tahun} onChange={(e) => { setTahun(Number(e.target.value)); setSelectedHari(null); }} className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-navy-900 focus:border-navy-800 focus:outline-none">
             {[currentYear + 1, currentYear, currentYear - 1, currentYear - 2].map((y) => <option key={y} value={y}>Tahun {y}</option>)}
           </select>
         </div>
       </div>
 
       {loading ? (
-        <div className="bg-white rounded-2xl border p-8 text-center text-xs text-slate-500">Memuat arsip Master Data FTW...</div>
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">Memuat arsip Master Data FTW...</div>
       ) : !selectedGrup ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {groupCards.map((c) => (
             <button key={c.grup} type="button" onClick={() => setSelectedGrup(c.grup)} className="text-left group bg-white rounded-2xl border border-slate-200 hover:border-navy-800 shadow-xs hover:shadow-md p-5 transition cursor-pointer">
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between gap-3">
                 <div>
                   <span className="inline-block px-2.5 py-1 rounded-lg text-[11px] font-bold bg-navy-800/10 text-navy-900">Tahun {tahun}</span>
                   <h3 className="text-xl font-extrabold text-navy-900 mt-2 group-hover:text-blue-700 transition">Group {c.grup}</h3>
@@ -426,9 +463,9 @@ export default function MasterFtwPage() {
                 <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Fit: {c.fit}</span>
                 <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Obs: {c.observasi}</span>
                 <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">Unfit: {c.unfit}</span>
-                <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Tdk Cek: {c.tidak_cek}</span>
+                <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Tdk Diperiksa: {c.tidak_cek}</span>
               </div>
-              <div className="mt-4 text-xs font-bold text-blue-700">Buka Bulan Jan–Des →</div>
+              <div className="mt-4 text-xs font-bold text-blue-700 group-hover:translate-x-1 transition inline-flex items-center gap-1">Buka Bulan Jan–Des →</div>
             </button>
           ))}
         </div>
@@ -452,7 +489,7 @@ export default function MasterFtwPage() {
                     <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700">Fit: {m.fit}</span>
                     <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700">Obs: {m.observasi}</span>
                     <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700">Unfit: {m.unfit}</span>
-                    {m.tidak_cek > 0 && <span className="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700">TC: {m.tidak_cek}</span>}
+                    {m.tidak_cek > 0 && <span className="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700">TD: {m.tidak_cek}</span>}
                   </div>
                 )}
               </button>
@@ -488,7 +525,7 @@ export default function MasterFtwPage() {
                         {d.fit > 0 && <span className="text-emerald-700">F:{d.fit}</span>}
                         {d.observasi > 0 && <span className="text-amber-600">O:{d.observasi}</span>}
                         {d.unfit > 0 && <span className="text-rose-600">U:{d.unfit}</span>}
-                        {d.tidak_cek > 0 && <span className="text-slate-600">TC:{d.tidak_cek}</span>}
+                        {d.tidak_cek > 0 && <span className="text-slate-600">TD:{d.tidak_cek}</span>}
                       </div>
                     </div>
                   ) : (
@@ -497,8 +534,16 @@ export default function MasterFtwPage() {
                 </button>
                 {hasData && (
                   <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-end gap-1.5">
-                    <button type="button" onClick={() => setSelectedHari(d.hari)} className="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-[10px] font-bold cursor-pointer">Edit</button>
-                    <button type="button" onClick={() => handleDeleteDay(d.ymd)} className="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-[10px] font-bold cursor-pointer">Hapus</button>
+                    <button type="button" onClick={() => setSelectedHari(d.hari)} title="Edit Data Tanggal" className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 transition cursor-pointer">
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                      </svg>
+                    </button>
+                    <button type="button" onClick={() => handleDeleteDay(d.ymd)} title="Hapus Semua Data Tanggal" className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 transition cursor-pointer">
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
                   </div>
                 )}
               </div>
@@ -506,61 +551,142 @@ export default function MasterFtwPage() {
           })}
         </div>
       ) : (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs">
-              {['all', 'I', 'II', 'III'].map((sh) => (
-                <button key={sh} type="button" onClick={() => setShiftFilter(sh)} className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${shiftFilter === sh ? 'bg-navy-800 text-white' : 'bg-white border text-slate-600'}`}>
-                  {sh === 'all' ? 'Semua Shift' : `Shift ${sh}`}
-                </button>
-              ))}
-            </div>
-            <Link href="/fit-to-work" className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-200">+ Input Harian</Link>
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-semibold text-slate-500">Filter Shift:</span>
+            {['all', 'I', 'II', 'III'].map((sh) => (
+              <button key={sh} type="button" onClick={() => setShiftFilter(sh)} className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${shiftFilter === sh ? 'bg-navy-800 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}`}>
+                {sh === 'all' ? 'Semua Shift' : `Shift ${sh}`}
+              </button>
+            ))}
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="bg-white rounded-xl p-3.5 border border-slate-200 border-l-4 border-l-[#003B73]">
+              <p className="text-[11px] font-semibold text-slate-500">Total Log</p>
+              <p className="text-xl font-extrabold text-navy-900 mt-0.5">{detailSummary.total}</p>
+            </div>
+            <div className="bg-white rounded-xl p-3.5 border border-slate-200 border-l-4 border-l-emerald-500">
+              <p className="text-[11px] font-semibold text-slate-500">Fit</p>
+              <p className="text-xl font-extrabold text-emerald-700 mt-0.5">{detailSummary.fit}</p>
+            </div>
+            <div className="bg-white rounded-xl p-3.5 border border-slate-200 border-l-4 border-l-amber-500">
+              <p className="text-[11px] font-semibold text-slate-500">Observasi</p>
+              <p className="text-xl font-extrabold text-amber-600 mt-0.5">{detailSummary.observasi}</p>
+            </div>
+            <div className="bg-white rounded-xl p-3.5 border border-slate-200 border-l-4 border-l-rose-600">
+              <p className="text-[11px] font-semibold text-slate-500">Unfit</p>
+              <p className="text-xl font-extrabold text-rose-600 mt-0.5">{detailSummary.unfit}</p>
+            </div>
+            <div className="bg-white rounded-xl p-3.5 border border-slate-200 border-l-4 border-l-slate-500">
+              <p className="text-[11px] font-semibold text-slate-500">Tidak Diperiksa</p>
+              <p className="text-xl font-extrabold text-slate-700 mt-0.5">{detailSummary.tidak_cek}</p>
+            </div>
+            <div className="bg-white rounded-xl p-3.5 border border-slate-200 border-l-4 border-l-indigo-500">
+              <p className="text-[11px] font-semibold text-slate-500">Tidak Hadir</p>
+              <p className="text-xl font-extrabold text-indigo-700 mt-0.5">{detailSummary.tidak_hadir}</p>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-navy-900">Daftar Log Pemeriksaan Personel</h3>
+              <input
+                type="text"
+                value={searchLog}
+                onChange={(e) => setSearchLog(e.target.value)}
+                placeholder="Cari nama / jabatan..."
+                className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs w-full sm:w-56 focus:border-navy-800 focus:outline-none"
+              />
+            </div>
+
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50 text-slate-500 text-[11px] font-bold uppercase border-b">
+                <thead className="bg-slate-50 text-slate-500 text-[11px] font-bold uppercase border-b border-slate-200">
                   <tr>
-                    <th className="px-3 py-3 text-center">No</th>
-                    <th className="px-3 py-3">Nama & Jabatan</th>
+                    <th className="px-3 py-3 text-center w-10">No</th>
+                    <th className="px-3 py-3 min-w-[180px]">Nama &amp; Jabatan</th>
+                    <th className="px-2 py-3 text-center">Goldar</th>
                     <th className="px-2 py-3 text-center">Shift</th>
                     <th className="px-2 py-3 text-center">Kehadiran</th>
-                    <th className="px-2 py-3 text-center">Suhu</th>
-                    <th className="px-2 py-3 text-center">SpO₂</th>
+                    <th className="px-2 py-3 text-center">Suhu (°C)</th>
+                    <th className="px-2 py-3 text-center">SpO₂ (%)</th>
                     <th className="px-2 py-3 text-center">Tensi</th>
+                    <th className="px-2 py-3 text-center">MAP</th>
                     <th className="px-2 py-3 text-center">Nadi</th>
+                    <th className="px-2 py-3 text-center">BB (kg)</th>
                     <th className="px-3 py-3 text-center">Status</th>
-                    <th className="px-3 py-3 text-center">Aksi</th>
+                    <th className="px-3 py-3 text-center w-24">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {detailLogs.length === 0 ? (
-                    <tr><td colSpan={10} className="px-4 py-10 text-center text-slate-500">Belum ada log pemeriksaan pada tanggal ini.</td></tr>
-                  ) : detailLogs.map((l, idx) => (
-                    <tr key={l.id} className="hover:bg-slate-50">
-                      <td className="px-3 py-3 text-center text-slate-400">{idx + 1}</td>
-                      <td className="px-3 py-3 font-bold text-slate-800">{l.employee?.nama_lengkap || '-'}</td>
-                      <td className="px-2 py-3 text-center">{l.shift}</td>
-                      <td className="px-2 py-3 text-center">{l.status_kehadiran || 'Hadir'}</td>
-                      <td className="px-2 py-3 text-center">{l.suhu_badan || '-'}</td>
-                      <td className="px-2 py-3 text-center">{l.saturasi ? `${l.saturasi}%` : '-'}</td>
-                      <td className="px-2 py-3 text-center">{l.sistolik ? `${l.sistolik}/${l.diastolik}` : '-'}</td>
-                      <td className="px-2 py-3 text-center">{l.nadi || '-'}</td>
-                      <td className="px-3 py-3 text-center">
-                        <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${l.status_final === 'Hijau' ? 'bg-emerald-100 text-emerald-800' : l.status_final === 'Kuning' ? 'bg-amber-100 text-amber-800' : l.status_final === 'Merah' ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-700'}`}>
-                          {l.status_final || l.status_kehadiran}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3 text-center">
-                        <div className="flex justify-center gap-1.5">
-                          <button type="button" onClick={() => openEdit(l)} className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-semibold">Edit</button>
-                          <button type="button" onClick={() => handleDeleteLog(l)} className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 font-semibold">Hapus</button>
+                  {visibleDetailLogs.length === 0 ? (
+                    <tr>
+                      <td colSpan={13} className="px-4 py-12 text-center text-slate-500">
+                        Belum ada log pemeriksaan untuk Group {selectedGrup} pada tanggal ini.
+                        <div className="mt-3">
+                          <Link href="/fit-to-work" className="inline-block px-4 py-2 rounded-xl text-xs font-bold bg-navy-800 hover:bg-navy-900 text-white">
+                            Input Pemeriksaan Sekarang
+                          </Link>
                         </div>
                       </td>
                     </tr>
-                  ))}
+                  ) : visibleDetailLogs.map((l, idx) => {
+                    const keh = l.status_kehadiran || 'Hadir';
+                    const isHadir = keh === 'Hadir';
+                    const note = l.catatan_petugas || l.catatan;
+                    return (
+                      <tr key={l.id} className="hover:bg-slate-50/80 transition">
+                        <td className="px-3 py-3 text-center text-slate-400 font-semibold">{idx + 1}</td>
+                        <td className="px-3 py-3">
+                          <div className="font-bold text-slate-800">{l.employee?.nama_lengkap || '-'}</div>
+                          <div className="text-[11px] text-slate-500">
+                            {l.employee?.nipp_nrp && <><span className="font-mono">{l.employee.nipp_nrp}</span> • </>}
+                            {l.employee?.jabatan || '-'}
+                          </div>
+                          {note && <div className="text-[10px] text-slate-400 italic mt-0.5">Catatan: {note}</div>}
+                        </td>
+                        <td className="px-2 py-3 text-center font-bold text-slate-600">{l.employee?.golongan_darah || '-'}</td>
+                        <td className="px-2 py-3 text-center">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 font-bold text-navy-900">{l.shift}</span>
+                        </td>
+                        <td className="px-2 py-3 text-center font-semibold text-slate-700">{fmtKehadiran(keh)}</td>
+                        <td className="px-2 py-3 text-center font-semibold">{isHadir && l.suhu_badan > 0 ? l.suhu_badan : '-'}</td>
+                        <td className="px-2 py-3 text-center font-semibold">{isHadir && l.saturasi > 0 ? l.saturasi : '-'}</td>
+                        <td className="px-2 py-3 text-center font-semibold">{isHadir && l.sistolik > 0 ? `${l.sistolik}/${l.diastolik}` : '-'}</td>
+                        <td className="px-2 py-3 text-center text-slate-600">{isHadir && l.map_score > 0 ? l.map_score : '-'}</td>
+                        <td className="px-2 py-3 text-center font-semibold">{isHadir && l.nadi > 0 ? l.nadi : '-'}</td>
+                        <td className="px-2 py-3 text-center font-semibold">{isHadir && l.berat_badan ? l.berat_badan : '-'}</td>
+                        <td className="px-3 py-3 text-center">
+                          {!isHadir ? (
+                            <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${NON_HADIR_BADGE[keh] || 'bg-slate-200 text-slate-700'}`}>
+                              {fmtKehadiran(keh)}
+                            </span>
+                          ) : l.status_final === 'Hijau' ? (
+                            <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Fit</span>
+                          ) : l.status_final === 'Kuning' ? (
+                            <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Observasi</span>
+                          ) : (
+                            <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-600 text-white">Unfit</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-center">
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button type="button" onClick={() => openEdit(l)} title="Edit Pemeriksaan" className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 transition cursor-pointer">
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                              </svg>
+                            </button>
+                            <button type="button" onClick={() => handleDeleteLog(l)} title="Hapus Log" className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 transition cursor-pointer">
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              </svg>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -569,31 +695,47 @@ export default function MasterFtwPage() {
       )}
 
       {editLog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
-            <div className="px-5 py-4 border-b flex justify-between items-center">
-              <h3 className="text-sm font-bold text-navy-900">Edit Log — {editLog.employee?.nama_lengkap}</h3>
-              <button type="button" onClick={() => setEditLog(null)} className="text-xl text-slate-400">×</button>
+        <div onClick={(e) => e.target === e.currentTarget && setEditLog(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
+            <div className="flex items-start justify-between px-5 py-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-sm font-bold text-navy-900">Edit Data Pemeriksaan FTW</h3>
+                <p className="text-xs text-slate-500 mt-0.5">{editLog.employee?.nama_lengkap}</p>
+              </div>
+              <button type="button" onClick={() => setEditLog(null)} className="text-slate-400 hover:text-slate-600 text-xl font-bold leading-none cursor-pointer">×</button>
             </div>
-            <form onSubmit={submitEdit} className="p-5 space-y-3 text-xs">
+            <form onSubmit={submitEdit} className="p-5 space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
-                <div><label className="block font-semibold mb-1">Shift</label><select value={editForm.shift} onChange={(e) => setEditForm({ ...editForm, shift: e.target.value })} className="w-full rounded-xl border px-3 py-2">{['I', 'II', 'III'].map((s) => <option key={s} value={s}>Shift {s}</option>)}</select></div>
-                <div><label className="block font-semibold mb-1">Kehadiran</label><select value={editForm.status_kehadiran} onChange={(e) => setEditForm({ ...editForm, status_kehadiran: e.target.value })} className="w-full rounded-xl border px-3 py-2">{['Hadir', 'Tidak Cek', 'Sakit', 'Izin', 'Cuti', 'Dinas'].map((o) => <option key={o} value={o}>{o === 'Tidak Cek' ? 'Tidak Diperiksa' : o}</option>)}</select></div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Shift</label>
+                  <select value={editForm.shift} onChange={(e) => setEditForm({ ...editForm, shift: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 font-semibold">
+                    {['I', 'II', 'III'].map((s) => <option key={s} value={s}>Shift {s}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Kehadiran</label>
+                  <select value={editForm.status_kehadiran} onChange={(e) => setEditForm({ ...editForm, status_kehadiran: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 font-semibold">
+                    {['Hadir', 'Tidak Cek', 'Sakit', 'Izin', 'Cuti', 'Dinas'].map((o) => <option key={o} value={o}>{o === 'Tidak Cek' ? 'Tidak Diperiksa' : o}</option>)}
+                  </select>
+                </div>
               </div>
               {editForm.status_kehadiran === 'Hadir' && (
                 <div className="grid grid-cols-3 gap-3">
-                  <div><label className="block font-semibold mb-1">Suhu</label><input type="number" step="0.1" value={editForm.suhu_badan} onChange={(e) => setEditForm({ ...editForm, suhu_badan: e.target.value })} className="w-full rounded-xl border px-3 py-2" /></div>
-                  <div><label className="block font-semibold mb-1">SpO₂</label><input type="number" value={editForm.saturasi} onChange={(e) => setEditForm({ ...editForm, saturasi: e.target.value })} className="w-full rounded-xl border px-3 py-2" /></div>
-                  <div><label className="block font-semibold mb-1">Nadi</label><input type="number" value={editForm.nadi} onChange={(e) => setEditForm({ ...editForm, nadi: e.target.value })} className="w-full rounded-xl border px-3 py-2" /></div>
-                  <div><label className="block font-semibold mb-1">Sistolik</label><input type="number" value={editForm.sistolik} onChange={(e) => setEditForm({ ...editForm, sistolik: e.target.value })} className="w-full rounded-xl border px-3 py-2" /></div>
-                  <div><label className="block font-semibold mb-1">Diastolik</label><input type="number" value={editForm.diastolik} onChange={(e) => setEditForm({ ...editForm, diastolik: e.target.value })} className="w-full rounded-xl border px-3 py-2" /></div>
-                  <div><label className="block font-semibold mb-1">Berat</label><input type="number" step="0.1" value={editForm.berat_badan} onChange={(e) => setEditForm({ ...editForm, berat_badan: e.target.value })} className="w-full rounded-xl border px-3 py-2" /></div>
+                  <div><label className="block font-semibold text-slate-600 mb-1">Suhu (°C)</label><input type="number" step="0.1" value={editForm.suhu_badan} onChange={(e) => setEditForm({ ...editForm, suhu_badan: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2" /></div>
+                  <div><label className="block font-semibold text-slate-600 mb-1">SpO₂ (%)</label><input type="number" value={editForm.saturasi} onChange={(e) => setEditForm({ ...editForm, saturasi: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2" /></div>
+                  <div><label className="block font-semibold text-slate-600 mb-1">Nadi (bpm)</label><input type="number" value={editForm.nadi} onChange={(e) => setEditForm({ ...editForm, nadi: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2" /></div>
+                  <div><label className="block font-semibold text-slate-600 mb-1">Sistolik</label><input type="number" value={editForm.sistolik} onChange={(e) => setEditForm({ ...editForm, sistolik: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2" /></div>
+                  <div><label className="block font-semibold text-slate-600 mb-1">Diastolik</label><input type="number" value={editForm.diastolik} onChange={(e) => setEditForm({ ...editForm, diastolik: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2" /></div>
+                  <div><label className="block font-semibold text-slate-600 mb-1">Berat (kg)</label><input type="number" step="0.1" value={editForm.berat_badan} onChange={(e) => setEditForm({ ...editForm, berat_badan: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2" /></div>
                 </div>
               )}
-              <div><label className="block font-semibold mb-1">Catatan</label><input type="text" value={editForm.catatan_petugas} onChange={(e) => setEditForm({ ...editForm, catatan_petugas: e.target.value })} className="w-full rounded-xl border px-3 py-2" /></div>
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button type="button" onClick={() => setEditLog(null)} className="px-4 py-2 rounded-xl bg-slate-100 font-semibold">Batal</button>
-                <button type="submit" className="px-5 py-2 rounded-xl bg-emerald-600 text-white font-bold">Simpan</button>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Catatan Petugas (Opsional)</label>
+                <input type="text" value={editForm.catatan_petugas} onChange={(e) => setEditForm({ ...editForm, catatan_petugas: e.target.value })} placeholder="Contoh: Istirahat 15 menit lalu pemeriksaan ulang..." className="w-full rounded-xl border border-slate-300 px-3 py-2" />
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onClick={() => setEditLog(null)} className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-semibold cursor-pointer">Batal</button>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs cursor-pointer">Simpan Perubahan</button>
               </div>
             </form>
           </div>
@@ -601,37 +743,43 @@ export default function MasterFtwPage() {
       )}
 
       {sigOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
-            <div className="px-5 py-4 border-b flex justify-between items-center">
-              <h3 className="text-sm font-bold text-navy-900">Tanda Tangan & Identitas Petugas PDF</h3>
-              <button type="button" onClick={() => setSigOpen(false)} className="text-xl text-slate-400">×</button>
+        <div onClick={(e) => e.target === e.currentTarget && setSigOpen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
+            <div className="flex items-start justify-between px-5 py-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-sm font-bold text-navy-900">Tanda Tangan &amp; Identitas Petugas PDF</h3>
+                <p className="text-xs text-slate-500 mt-0.5">Pengaturan untuk akun <strong>{profile?.name || ''}</strong></p>
+              </div>
+              <button type="button" onClick={() => setSigOpen(false)} className="text-slate-400 hover:text-slate-600 text-xl font-bold leading-none cursor-pointer">×</button>
             </div>
-            <form onSubmit={saveSignature} className="p-5 space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div><label className="block font-semibold mb-1">Jabatan di PDF</label><input value={sigJabatan} onChange={(e) => setSigJabatan(e.target.value)} className="w-full rounded-xl border px-3 py-2" /></div>
-                <div><label className="block font-semibold mb-1">NIPP / NRP</label><input value={sigNipp} onChange={(e) => setSigNipp(e.target.value)} className="w-full rounded-xl border px-3 py-2 font-mono" /></div>
+            <form onSubmit={saveSignature} className="p-5 space-y-4 text-xs max-h-[80vh] overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div><label className="block font-semibold text-slate-600 mb-1">Jabatan di PDF</label><input value={sigJabatan} onChange={(e) => setSigJabatan(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2" /></div>
+                <div><label className="block font-semibold text-slate-600 mb-1">NIPP / NRP</label><input value={sigNipp} onChange={(e) => setSigNipp(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 font-mono" /></div>
               </div>
               {sigPreview && (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 flex items-center justify-between">
-                  <img src={sigPreview} className="h-12 bg-white rounded border p-1" alt="TTD Aktif" />
-                  <button type="button" onClick={() => { setSigPreview(null); clearCanvas(); }} className="px-3 py-1 rounded-lg bg-rose-100 text-rose-700 font-bold">Hapus TTD</button>
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-bold text-emerald-900">Tanda Tangan Aktif Saat Ini:</p>
+                    <img src={sigPreview} className="h-12 mt-1 bg-white rounded border border-emerald-200 p-1" alt="TTD Aktif" />
+                  </div>
+                  <button type="button" onClick={() => { setSigPreview(null); clearCanvas(); }} className="px-3 py-1.5 rounded-lg text-[11px] bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold cursor-pointer">Hapus TTD</button>
                 </div>
               )}
               <div>
                 <div className="flex justify-between mb-1">
-                  <label className="font-semibold">Gambar Tanda Tangan</label>
-                  <button type="button" onClick={clearCanvas} className="text-rose-600 font-bold">Bersihkan Kanvas</button>
+                  <label className="font-semibold text-slate-600">Gambar Tanda Tangan Langsung</label>
+                  <button type="button" onClick={clearCanvas} className="text-[11px] text-rose-600 font-bold hover:underline cursor-pointer">Bersihkan Kanvas</button>
                 </div>
-                <canvas ref={canvasRef} width={440} height={140} onMouseDown={onCanvasDown} onMouseMove={onCanvasMove} onMouseUp={onCanvasUp} onMouseLeave={onCanvasUp} className="w-full h-36 rounded-xl border-2 border-dashed border-slate-300 bg-white cursor-crosshair" />
+                <canvas ref={canvasRef} width={440} height={140} onMouseDown={onCanvasDown} onMouseMove={onCanvasMove} onMouseUp={onCanvasUp} onMouseLeave={onCanvasUp} className="w-full h-36 rounded-xl border-2 border-dashed border-slate-300 bg-white cursor-crosshair touch-none" />
               </div>
               <div>
-                <label className="block font-semibold mb-1">Atau Upload File TTD (PDF / PNG / JPG)</label>
-                <input type="file" accept="application/pdf,image/png,image/jpeg" onChange={handleSigFile} className="block w-full border rounded-xl p-1.5" />
+                <label className="block font-semibold text-slate-600 mb-1">Atau Upload File TTD (PDF / PNG / JPG)</label>
+                <input type="file" accept="application/pdf,image/png,image/jpeg" onChange={handleSigFile} className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 border border-slate-300 rounded-xl p-1 cursor-pointer" />
               </div>
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button type="button" onClick={() => setSigOpen(false)} className="px-4 py-2 rounded-xl bg-slate-100 font-semibold">Batal</button>
-                <button type="submit" disabled={sigSaving} className="px-5 py-2 rounded-xl bg-navy-800 text-white font-bold">{sigSaving ? 'Menyimpan...' : 'Simpan Tanda Tangan'}</button>
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onClick={() => setSigOpen(false)} className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-semibold cursor-pointer">Batal</button>
+                <button type="submit" disabled={sigSaving} className="px-5 py-2 rounded-xl bg-navy-800 hover:bg-navy-900 text-white font-bold shadow-xs cursor-pointer">{sigSaving ? 'Menyimpan...' : 'Simpan Tanda Tangan'}</button>
               </div>
             </form>
           </div>

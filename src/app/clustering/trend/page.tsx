@@ -16,6 +16,8 @@ import { exportTrendMultiSheetExcel } from '@/lib/export-excel';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
+type TrendStatusFilter = 'ALL' | 'Membaik' | 'Stabil' | 'Memburuk';
+
 const riskBadgeCls = (label: string) =>
   label.includes('Tinggi')
     ? 'bg-rose-100 text-rose-800 border border-rose-200'
@@ -36,6 +38,8 @@ export default function ClusteringTrendPage() {
   const [periodeAkhir, setPeriodeAkhir] = useState('');
   const [k, setK] = useState(3);
   const [minCek, setMinCek] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<TrendStatusFilter>('ALL');
+  const [search, setSearch] = useState('');
 
   const isSuperAdmin = userRole === 'super_admin';
   const effectiveK = isSuperAdmin ? k : 3;
@@ -198,6 +202,21 @@ export default function ClusteringTrendPage() {
     return { migrations, membaik, stabil, memburuk, total: migrations.length };
   }, [employees, logs, periodeAwal, periodeAkhir, effectiveK, effectiveMinCek]);
 
+  const filteredMigrations = useMemo(() => {
+    if (!comparison || 'error' in comparison) return [];
+    const kw = search.trim().toLowerCase();
+    return comparison.migrations.filter((m) => {
+      if (statusFilter !== 'ALL' && m.status !== statusFilter) return false;
+      if (!kw) return true;
+      return `${m.nama} ${m.nip} ${m.grup} ${m.fromL} ${m.toL}`.toLowerCase().includes(kw);
+    });
+  }, [comparison, statusFilter, search]);
+
+  const handleSelectCard = (next: TrendStatusFilter) => {
+    setStatusFilter((prev) => (next !== 'ALL' && prev === next ? 'ALL' : next));
+    document.getElementById('trend-detail-table')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+
   if (loading) {
     return (
       <div className="bg-white rounded-2xl border p-8 text-center text-xs text-slate-500">
@@ -321,26 +340,57 @@ export default function ClusteringTrendPage() {
       ) : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white rounded-xl border p-4">
+            <button
+              type="button"
+              onClick={() => handleSelectCard('ALL')}
+              className={`text-left bg-white rounded-xl border border-slate-200 p-4 shadow-xs hover:shadow-md transition cursor-pointer ${
+                statusFilter === 'ALL' ? 'ring-2 ring-[#003B73]/30 border-[#003B73]' : ''
+              }`}
+            >
               <p className="text-xs text-slate-500 font-semibold">Dibandingkan</p>
               <p className="text-2xl font-extrabold text-navy-900 mt-1">{comparison.total}</p>
-            </div>
-            <div className="bg-emerald-50 rounded-xl border border-emerald-200 p-4">
+              <p className="text-[11px] text-slate-400 mt-1">Klik tampilkan semua →</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectCard('Membaik')}
+              className={`text-left bg-emerald-50 rounded-xl border border-emerald-200 p-4 shadow-xs hover:shadow-md transition cursor-pointer ${
+                statusFilter === 'Membaik' ? 'ring-2 ring-emerald-500 border-emerald-500' : ''
+              }`}
+            >
               <p className="text-xs text-emerald-700 font-semibold">Membaik</p>
               <p className="text-2xl font-extrabold text-emerald-800 mt-1">{comparison.membaik}</p>
-            </div>
-            <div className="bg-sky-50 rounded-xl border border-sky-200 p-4">
+              <p className="text-[11px] text-emerald-700/80 mt-1">Klik lihat daftar pekerja →</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectCard('Stabil')}
+              className={`text-left bg-sky-50 rounded-xl border border-sky-200 p-4 shadow-xs hover:shadow-md transition cursor-pointer ${
+                statusFilter === 'Stabil' ? 'ring-2 ring-sky-500 border-sky-500' : ''
+              }`}
+            >
               <p className="text-xs text-sky-700 font-semibold">Stabil</p>
               <p className="text-2xl font-extrabold text-sky-800 mt-1">{comparison.stabil}</p>
-            </div>
-            <div className="bg-rose-50 rounded-xl border border-rose-200 p-4">
+              <p className="text-[11px] text-sky-700/80 mt-1">Klik lihat daftar pekerja →</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectCard('Memburuk')}
+              className={`text-left bg-rose-50 rounded-xl border border-rose-200 p-4 shadow-xs hover:shadow-md transition cursor-pointer ${
+                statusFilter === 'Memburuk' ? 'ring-2 ring-rose-500 border-rose-500' : ''
+              }`}
+            >
               <p className="text-xs text-rose-700 font-semibold">Memburuk</p>
               <p className="text-2xl font-extrabold text-rose-800 mt-1">{comparison.memburuk}</p>
-            </div>
+              <p className="text-[11px] text-rose-700/80 mt-1">Klik lihat daftar pekerja →</p>
+            </button>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div className="bg-white rounded-2xl border p-5">
+            <div className="bg-white rounded-2xl border border-slate-200 p-5">
               <h3 className="font-bold text-navy-900 text-sm mb-3">Proporsi Status Tren</h3>
               <div className="h-56">
                 <Doughnut
@@ -358,10 +408,50 @@ export default function ClusteringTrendPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-2 bg-white rounded-2xl border overflow-hidden">
-              <div className="px-5 py-3.5 border-b font-bold text-navy-900 text-sm">
-                {isSuperAdmin ? 'Detail Perpindahan Klaster' : 'Detail Perubahan Risiko Pekerja'}
+            <div
+              id="trend-detail-table"
+              className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 overflow-hidden scroll-mt-20"
+            >
+              <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-navy-900 text-sm">
+                    {isSuperAdmin ? 'Detail Perpindahan Klaster' : 'Detail Perubahan Risiko Pekerja'}
+                  </span>
+                  {statusFilter !== 'ALL' && (
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                        statusFilter === 'Membaik'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : statusFilter === 'Stabil'
+                          ? 'bg-sky-100 text-sky-800'
+                          : 'bg-rose-100 text-rose-800'
+                      }`}
+                    >
+                      Filter: {statusFilter} ({filteredMigrations.length})
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Cari nama / Group..."
+                    className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs w-44 focus:border-navy-800 focus:outline-none"
+                  />
+                  {statusFilter !== 'ALL' && (
+                    <button
+                      type="button"
+                      onClick={() => setStatusFilter('ALL')}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                    >
+                      Tampilkan Semua
+                    </button>
+                  )}
+                </div>
               </div>
+
               <div className="overflow-x-auto max-h-80 overflow-y-auto">
                 <table className="w-full text-xs text-left">
                   <thead className="bg-slate-50 text-slate-600 font-bold uppercase text-[10px] border-b sticky top-0">
@@ -376,14 +466,16 @@ export default function ClusteringTrendPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {comparison.migrations.length === 0 ? (
+                    {filteredMigrations.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
-                          Tidak ada karyawan yang sama di kedua periode tersebut.
+                          {comparison.migrations.length === 0
+                            ? 'Tidak ada karyawan yang sama di kedua periode tersebut.'
+                            : 'Tidak ada karyawan yang cocok dengan filter atau pencarian ini.'}
                         </td>
                       </tr>
                     ) : (
-                      comparison.migrations.map((m) => (
+                      filteredMigrations.map((m) => (
                         <tr key={m.id} className="hover:bg-slate-50">
                           <td className="px-3 py-2 font-bold text-slate-800">
                             <Link

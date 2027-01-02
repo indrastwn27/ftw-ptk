@@ -552,8 +552,8 @@ export function printMcuRiskProfilePdf(params: {
   <table class="data-table">
     <thead><tr>
       <th style="width:28%;">Parameter Klinis</th>
-      <th style="width:21%;">Nilai Terendah (Min)</th>
-      <th style="width:21%;">Nilai Tertinggi (Maks)</th>
+      <th style="width:21%;">Nilai Pemeriksaan Terendah</th>
+      <th style="width:21%;">Nilai Pemeriksaan Tertinggi</th>
       <th style="width:30%;">Referensi Normal FTW</th>
     </tr></thead>
     <tbody>
@@ -570,7 +570,7 @@ export function printMcuRiskProfilePdf(params: {
         <td class="text-center ref-cell">${cfg.nadi_normal_min} – ${cfg.nadi_normal_max} bpm</td>
       </tr>
       <tr>
-        <td><strong>Saturasi Oksigen (SpO₂)</strong></td>
+        <td><strong>Saturasi Oksigen</strong></td>
         <td class="text-center">${vSpo2.min !== null ? `<strong>${vSpo2.min}%</strong><span class="val-date">${esc(vSpo2.minD)}</span>` : '-'}</td>
         <td class="text-center">${vSpo2.max !== null ? `<strong>${vSpo2.max}%</strong><span class="val-date">${esc(vSpo2.maxD)}</span>` : '-'}</td>
         <td class="text-center ref-cell">≥ ${cfg.spo2_normal_min}%</td>

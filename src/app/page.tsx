@@ -464,7 +464,7 @@ export default function DashboardPage() {
               onClick={() => { void loadData(); }}
               className="inline-flex items-center justify-center gap-1.5 bg-navy-800 hover:bg-navy-900 text-white font-semibold py-2 px-3.5 rounded-xl text-xs shadow-xs transition cursor-pointer"
             >
-              <span>{loading ? 'Memuat...' : 'Refresh'}</span>
+              <RefreshIcon className="w-3.5 h-3.5 shrink-0" /><span>{loading ? 'Memuat...' : 'Refresh'}</span>
             </button>
           </div>
         </div>
@@ -473,7 +473,7 @@ export default function DashboardPage() {
       {/* Banner Ringkasan Cepat */}
       <div className="bg-emerald-50/70 border border-emerald-200/80 border-l-4 border-l-emerald-600 rounded-xl px-4 py-3 mb-5 text-xs text-slate-700 leading-relaxed">
         <strong className="text-navy-900">Ringkasan Cepat ({periodeRingkas}):</strong> Total pemeriksaan kesehatan tercatat sebanyak{' '}
-        <strong>{kpi.total_cek} pemeriksaan</strong> dengan tingkat kesiapan kerja (Fit to Work: Hijau + Kuning) mencapai{' '}
+        <strong>{kpi.total_cek} pemeriksaan</strong> dengan tingkat kesiapan kerja (Fit to Work: Fit + Observasi) mencapai{' '}
         <strong className="text-emerald-700">{kpi.persen_fit}%</strong> (<strong>{kpi.hijau} Fit</strong>,{' '}
         <strong>{kpi.kuning} Observasi</strong>, dan <strong>{kpi.merah} Unfit</strong>).
       </div>
@@ -488,7 +488,7 @@ export default function DashboardPage() {
           }`}
         >
           <p className="text-xs font-semibold text-slate-500">Total Pemeriksaan</p>
-          <p className="text-2xl font-extrabold text-navy-900 mt-1">{kpi.total_cek.toLocaleString('id-ID')} Cek</p>
+          <p className="text-2xl font-extrabold text-navy-900 mt-1">{kpi.total_cek.toLocaleString('id-ID')} <span className="text-xs font-semibold text-slate-500">Pemeriksaan</span></p>
           <p className="text-[11px] text-slate-400 mt-1">Akumulasi log pemeriksaan</p>
         </button>
 
@@ -500,7 +500,7 @@ export default function DashboardPage() {
           }`}
         >
           <p className="text-xs font-semibold text-slate-500">Status Fit</p>
-          <p className="text-2xl font-extrabold text-navy-900 mt-1">{kpi.hijau.toLocaleString('id-ID')} Cek</p>
+          <p className="text-2xl font-extrabold text-navy-900 mt-1">{kpi.hijau.toLocaleString('id-ID')} <span className="text-xs font-semibold text-slate-500">Pemeriksaan</span></p>
           <p className="text-[11px] text-emerald-600 font-medium mt-1">Siap bekerja normal</p>
         </button>
 
@@ -509,7 +509,7 @@ export default function DashboardPage() {
           className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-amber-500 shadow-xs hover:shadow-md transition block"
         >
           <p className="text-xs font-semibold text-slate-500">Status Observasi</p>
-          <p className="text-2xl font-extrabold text-navy-900 mt-1">{kpi.kuning.toLocaleString('id-ID')} Cek</p>
+          <p className="text-2xl font-extrabold text-navy-900 mt-1">{kpi.kuning.toLocaleString('id-ID')} <span className="text-xs font-semibold text-slate-500">Pemeriksaan</span></p>
           <p className="text-[11px] text-amber-600 font-medium mt-1">Klik lihat penyebab & daftar orang</p>
         </a>
 
@@ -518,7 +518,7 @@ export default function DashboardPage() {
           className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-rose-600 shadow-xs hover:shadow-md transition block"
         >
           <p className="text-xs font-semibold text-slate-500">Status Unfit</p>
-          <p className="text-2xl font-extrabold text-navy-900 mt-1">{kpi.merah.toLocaleString('id-ID')} Cek</p>
+          <p className="text-2xl font-extrabold text-navy-900 mt-1">{kpi.merah.toLocaleString('id-ID')} <span className="text-xs font-semibold text-slate-500">Pemeriksaan</span></p>
           <p className="text-[11px] text-rose-600 font-medium mt-1">Klik lihat penyebab & daftar orang</p>
         </a>
 
@@ -528,7 +528,7 @@ export default function DashboardPage() {
         >
           <p className="text-xs font-semibold text-slate-500">Rasio Kesiapan (%)</p>
           <p className="text-2xl font-extrabold text-navy-900 mt-1">{kpi.persen_fit}%</p>
-          <p className="text-[11px] text-teal-600 font-medium mt-1">Hijau + Kuning • Lihat klaster</p>
+          <p className="text-[11px] text-teal-600 font-medium mt-1">Fit + Observasi • Lihat klaster</p>
         </a>
       </div>
 
@@ -550,7 +550,7 @@ export default function DashboardPage() {
               onClick={() => setStatusFilter('Merah')}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-rose-50 text-rose-800 border border-rose-200 transition"
             >
-              Filter Tabel Log Merah
+              Filter Tabel Log Unfit
             </button>
             <button
               type="button"
@@ -622,6 +622,9 @@ export default function DashboardPage() {
                           <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-900 font-bold text-[11px]">
                             {unf.is_bp ? `${p.jumlah_kali}x kejadian` : p.nilai_terakhir}
                           </span>
+                          <div className="text-[10px] text-rose-600 font-medium mt-0.5">
+                            {unf.is_bp ? 'Lihat riwayat →' : `${p.jumlah_kali}x dalam periode`}
+                          </div>
                         </div>
                       </button>
                     ))}
@@ -642,7 +645,7 @@ export default function DashboardPage() {
           <div>
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-              <h3 className="font-bold text-navy-900 text-sm">Rincian Penyebab Status Observasi (Kuning) & Daftar Personel</h3>
+              <h3 className="font-bold text-navy-900 text-sm">Rincian Penyebab Status Observasi & Daftar Personel</h3>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
               Faktor Observasi: Sistolik {setting.sistolik_normal_max + 1}–{setting.sistolik_unfit_min - 1} mmHg (atau {'<'} {setting.sistolik_normal_min} mmHg), SpO₂ {setting.spo2_unfit_max + 1}%–{setting.spo2_normal_min - 1}%, Suhu, dan Nadi.
@@ -654,7 +657,7 @@ export default function DashboardPage() {
               onClick={() => setStatusFilter('Kuning')}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-amber-50 text-amber-800 border border-amber-200 transition"
             >
-              Filter Tabel Log Kuning
+              Filter Tabel Log Observasi
             </button>
             <button
               type="button"
@@ -718,6 +721,9 @@ export default function DashboardPage() {
                           <span className="px-2 py-0.5 rounded bg-amber-100/90 text-amber-900 font-bold text-[11px]">
                             {obs.is_bp ? `${p.jumlah_kali}x kejadian` : p.nilai_terakhir}
                           </span>
+                          <div className="text-[10px] text-amber-700 font-medium mt-0.5">
+                            {obs.is_bp ? 'Lihat riwayat →' : `${p.jumlah_kali}x dalam periode`}
+                          </div>
                         </div>
                       </button>
                     ))}
@@ -738,7 +744,7 @@ export default function DashboardPage() {
           <div className="flex flex-wrap items-start justify-between gap-2 mb-4">
             <div>
               <h3 className="font-bold text-navy-900 text-sm">Tren Status Fit to Work Harian</h3>
-              <p className="text-xs text-slate-500">Distribusi hasil pemeriksaan Hijau, Kuning, dan Merah per hari</p>
+              <p className="text-xs text-slate-500">Distribusi hasil pemeriksaan Fit, Observasi, dan Unfit per hari</p>
             </div>
             <button
               type="button"
@@ -775,7 +781,7 @@ export default function DashboardPage() {
           <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
             <div>
               <h3 className="font-bold text-navy-900 text-sm">Top Kepatuhan Fit to Work</h3>
-              <p className="text-xs text-slate-500">Peringkat konsistensi siap kerja (Hijau + Kuning)</p>
+              <p className="text-xs text-slate-500">Peringkat konsistensi siap kerja (Fit + Observasi)</p>
             </div>
             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
               TOP 10
@@ -806,7 +812,7 @@ export default function DashboardPage() {
                   </div>
                   <div className="text-right shrink-0 ml-2">
                     <span className="text-xs font-bold text-emerald-600">{emp.total_fit + emp.total_kuning}x Fit</span>
-                    <div className="text-[10px] text-slate-400">dari {emp.total_cek} cek</div>
+                    <div className="text-[10px] text-slate-400">dari {emp.total_cek} pemeriksaan</div>
                   </div>
                 </Link>
               ))
@@ -817,20 +823,29 @@ export default function DashboardPage() {
 
       {/* Monitoring Kepatuhan 3 Kategori */}
       <div id="klaster-ftw" className="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 mb-6 scroll-mt-20">
-        <div className="mb-4 pb-3 border-b border-slate-100">
-          <h3 className="font-bold text-navy-900 text-sm">Monitoring Kepatuhan Fit to Work (3 Kategori)</h3>
-          <p className="text-xs text-slate-500">
-            Pemetaan seluruh personel aktif: <strong className="text-emerald-700">Sering ({'>'} 9x)</strong> •{' '}
-            <strong className="text-amber-700">Jarang (1–9x)</strong> •{' '}
-            <strong className="text-rose-700">Tidak Patuh (0x)</strong>
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+          <div>
+            <h3 className="font-bold text-navy-900 text-sm">Monitoring Kepatuhan Fit to Work (3 Kategori)</h3>
+            <p className="text-xs text-slate-500">
+              Pemetaan seluruh personel aktif: <strong className="text-emerald-700">Sering ({'>'} 9x)</strong> •{' '}
+              <strong className="text-amber-700">Jarang (1–9x)</strong> •{' '}
+              <strong className="text-rose-700">Tidak Patuh (0x)</strong>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => exportRecapLaravelExcel({ startDate, endDate, employees: filteredEmployees, hadirLogs, setting })}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer"
+          >
+            Ekspor Klaster ke Excel
+          </button>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {[
-            { title: '1. Sering Fit to Work', sub: 'Frekuensi cek > 9x (≥ 10x)', list: ftwClusters.sering, wrap: 'border-emerald-200 bg-emerald-50/30', head: 'text-emerald-900', pill: 'bg-emerald-600 text-white', badge: 'bg-emerald-100 text-emerald-800' },
-            { title: '2. Jarang Fit to Work', sub: 'Frekuensi cek 1 – 9x', list: ftwClusters.jarang, wrap: 'border-amber-200 bg-amber-50/30', head: 'text-amber-900', pill: 'bg-amber-500 text-white', badge: 'bg-amber-100 text-amber-900' },
-            { title: '3. Tidak Patuh Fit to Work', sub: 'Frekuensi cek 0x (belum pernah cek)', list: ftwClusters.tidak_patuh, wrap: 'border-rose-200 bg-rose-50/25', head: 'text-rose-900', pill: 'bg-rose-600 text-white', badge: 'bg-rose-100 text-rose-800' },
+            { title: '1. Sering Fit to Work', sub: 'Frekuensi pemeriksaan > 9x (≥ 10x)', list: ftwClusters.sering, wrap: 'border-emerald-200 bg-emerald-50/30', head: 'text-emerald-900', pill: 'bg-emerald-600 text-white', badge: 'bg-emerald-100 text-emerald-800' },
+            { title: '2. Jarang Fit to Work', sub: 'Frekuensi pemeriksaan 1 – 9x', list: ftwClusters.jarang, wrap: 'border-amber-200 bg-amber-50/30', head: 'text-amber-900', pill: 'bg-amber-500 text-white', badge: 'bg-amber-100 text-amber-900' },
+            { title: '3. Tidak Patuh Fit to Work', sub: 'Frekuensi pemeriksaan 0x (belum pernah diperiksa)', list: ftwClusters.tidak_patuh, wrap: 'border-rose-200 bg-rose-50/25', head: 'text-rose-900', pill: 'bg-rose-600 text-white', badge: 'bg-rose-100 text-rose-800' },
           ].map((col) => (
             <div key={col.title} className={`border ${col.wrap} rounded-xl p-4 flex flex-col`}>
               <div className="flex items-center justify-between mb-2">
@@ -932,8 +947,30 @@ export default function DashboardPage() {
                     <td className="px-3 py-2.5 text-center font-bold text-emerald-700">{seg.hijau}</td>
                     <td className="px-3 py-2.5 text-center font-bold text-amber-600">{seg.kuning}</td>
                     <td className="px-3 py-2.5 text-center font-bold text-rose-600">{seg.merah}</td>
-                    <td className="px-3 py-2.5 text-center font-bold text-teal-800">{seg.total > 0 ? `${seg.persen_fit}%` : '-'}</td>
-                    <td className="px-3 py-2.5 text-center font-bold text-rose-800">{seg.total > 0 ? `${seg.persen_risiko}%` : '-'}</td>
+                    <td className="px-3 py-2.5 text-center">
+                      {seg.total > 0 ? (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                          {seg.persen_fit}%
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">-</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-center">
+                      {seg.total > 0 ? (
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                          seg.persen_risiko >= 5
+                            ? 'bg-rose-100 text-rose-800'
+                            : seg.persen_risiko > 0
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-emerald-100 text-emerald-800'
+                        }`}>
+                          {seg.persen_risiko}%
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">-</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -950,7 +987,7 @@ export default function DashboardPage() {
               Matriks Log Pemeriksaan Fit to Work
               {statusFilter !== 'ALL' && (
                 <span className="ml-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs">
-                  Filter: {statusFilter}
+                  Filter: {statusFilter === 'Hijau' ? 'Fit' : statusFilter === 'Kuning' ? 'Observasi' : statusFilter === 'Merah' ? 'Unfit' : statusFilter}
                 </span>
               )}
             </h3>
@@ -1032,7 +1069,7 @@ export default function DashboardPage() {
                               : 'bg-rose-600 text-white'
                           }`}
                         >
-                          {log.status_final}
+                          {log.status_final === 'Hijau' ? 'Fit' : log.status_final === 'Kuning' ? 'Observasi' : log.status_final === 'Merah' ? 'Unfit' : log.status_final}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-center">

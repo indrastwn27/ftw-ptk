@@ -119,7 +119,7 @@ export function FtwReferenceModal({
               )}
               {cfg.ref_spo2 && (
                 <li>
-                  <strong>Saturasi Oksigen (SpO₂):</strong> {cfg.ref_spo2}
+                  <strong>Saturasi Oksigen:</strong> {cfg.ref_spo2}
                 </li>
               )}
               {cfg.ref_nadi && (
